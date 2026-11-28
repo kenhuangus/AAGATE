@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aagate-anthropic"
+version = "0.1.0"
+description = "AAGATE adapter for the Claude Agent SDK: report Claude Code tool calls, decisions, and session lifecycle as AAGATE telemetry via hooks."
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+# Live runs only. The pure hook-mapping functions and tests run without it.
+claude = ["claude-agent-sdk>=0.2.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aagate_anthropic*"]

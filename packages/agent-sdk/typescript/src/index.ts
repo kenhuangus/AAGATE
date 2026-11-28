@@ -207,6 +207,15 @@ export class AagateClient {
   }
 
   /**
+   * POST a pre-built telemetry event. Used by adapters (e.g. the Anthropic
+   * hooks adapter) that build event shapes the core builders do not cover,
+   * such as `tool.decision`.
+   */
+  async sendTelemetryEvent(event: TelemetryEventInput): Promise<void> {
+    await this.postTelemetry(event);
+  }
+
+  /**
    * Send a heartbeat every `intervalMs` (default 60,000). Returns a stop
    * function. Does not start on import or on construction.
    */

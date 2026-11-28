@@ -156,6 +156,12 @@ class AagateClient:
             build_heartbeat_event(self._require_agent_id(), message or "Agent heartbeat."),
         )
 
+    def send_telemetry_event(self, event: dict[str, Any]) -> None:
+        """POST a pre-built telemetry event. Used by adapters (e.g. the
+        Anthropic hooks adapter) that build event shapes the core builders
+        do not cover, such as ``tool.decision``."""
+        self._post_json("/api/telemetry", event)
+
     def start_heartbeat(self, interval_seconds: float = 60.0) -> Callable[[], None]:
         """Send a heartbeat every ``interval_seconds``. Returns a stop function."""
         stop = threading.Event()
