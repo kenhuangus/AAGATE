@@ -42,4 +42,5 @@ next-env.d.ts
 
 # firebase
 firebase-debug.log
-firestore-debug.log__pycache__/
+firestore-debug.log
+__pycache__/
