@@ -388,6 +388,54 @@ export async function recordDelivery(delivery: DeliveryRecord): Promise<Delivery
   return delivery;
 }
 
+/**
+ * Evaluate the current state (live agents, telemetry, kill switches) and
+ * return the alerts that fire right now. SSVC/BOD decisions come from
+ * incidents where one has been computed.
+ *
+ * Lives here, not in src/app/api/alerts/route.ts: route files may only
+ * export route handlers — an extra export breaks `tsc --noEmit` against
+ * the generated .next/types (the same reason buildReportSummary lives in
+ * src/lib/reports.ts).
+ */
+export async function evaluateCurrentAlerts(): Promise<Alert[]> {
+  const { getLiveAgents } = await import("@/lib/telemetry-agent-store");
+  const { listTelemetry } = await import("@/lib/telemetry-stream");
+  const { listKillSwitches } = await import("@/lib/killswitch");
+  const { listIncidents } = await import("@/lib/incidents");
+  const [agents, events, killSwitches, rules, mutes, quietHours, incidents] =
+    await Promise.all([
+      getLiveAgents(),
+      listTelemetry(),
+      listKillSwitches(),
+      getAlertRules(),
+      getAlertMutes(),
+      getQuietHours(),
+      listIncidents(),
+    ]);
+  const ssvcDecisions: Record<string, string> = {};
+  for (const incident of incidents) {
+    if (incident.ssvcDecision) {
+      ssvcDecisions[incident.agentId] = incident.ssvcDecision.recommended;
+    }
+  }
+  return evaluateAlerts({
+    agents: agents.map((agent) => ({
+      id: agent.id,
+      name: agent.name,
+      riskScore: agent.riskScore,
+      lastCheckIn: agent.lastCheckIn,
+    })),
+    events,
+    killSwitches,
+    now: new Date(),
+    rules,
+    mutes,
+    quietHours,
+    ssvcDecisions,
+  });
+}
+
 /** Store alerts, skipping ones already stored for the same rule + agent. */
 export async function storeAlerts(alerts: Alert[]): Promise<Alert[]> {
   const store = getAlertsStore();

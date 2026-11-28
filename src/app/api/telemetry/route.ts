@@ -6,8 +6,8 @@ import {
   resetTelemetry,
   type TelemetryEvent,
 } from "@/lib/telemetry-stream";
-import { evaluateCurrentAlerts } from "@/app/api/alerts/route";
 import {
+  evaluateCurrentAlerts,
   getChannelConfig,
   storeAlerts,
   recordDelivery,

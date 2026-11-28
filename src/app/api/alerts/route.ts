@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   clearAlertMute,
-  evaluateAlerts,
+  evaluateCurrentAlerts,
   getAlertMutes,
   getAlertRules,
   getChannelConfig,
@@ -11,57 +11,13 @@ import {
   getStoredAlerts,
   recordDelivery,
   setAlertMute,
-  storeAlerts,
   updateAlertRule,
   updateChannelConfig,
   updateQuietHours,
-  type Alert,
   type AlertRuleId,
 } from "@/lib/alert-manager";
 import { deliverAlert } from "@/lib/notifier";
 import { getLiveAgents } from "@/lib/telemetry-agent-store";
-import { listTelemetry } from "@/lib/telemetry-stream";
-import { listKillSwitches } from "@/lib/killswitch";
-import { listIncidents } from "@/lib/incidents";
-
-/**
- * Evaluate the current state (live agents, telemetry, kill switches) and
- * return the alerts that fire right now. SSVC/BOD decisions come from
- * incidents where one has been computed.
- */
-export async function evaluateCurrentAlerts(): Promise<Alert[]> {
-  const [agents, events, killSwitches, rules, mutes, quietHours, incidents] =
-    await Promise.all([
-      getLiveAgents(),
-      listTelemetry(),
-      listKillSwitches(),
-      getAlertRules(),
-      getAlertMutes(),
-      getQuietHours(),
-      listIncidents(),
-    ]);
-  const ssvcDecisions: Record<string, string> = {};
-  for (const incident of incidents) {
-    if (incident.ssvcDecision) {
-      ssvcDecisions[incident.agentId] = incident.ssvcDecision.recommended;
-    }
-  }
-  return evaluateAlerts({
-    agents: agents.map((agent) => ({
-      id: agent.id,
-      name: agent.name,
-      riskScore: agent.riskScore,
-      lastCheckIn: agent.lastCheckIn,
-    })),
-    events,
-    killSwitches,
-    now: new Date(),
-    rules,
-    mutes,
-    quietHours,
-    ssvcDecisions,
-  });
-}
 
 export async function GET() {
   const [rules, deliveries, alerts, channels, mutes, quietHours] = await Promise.all([
