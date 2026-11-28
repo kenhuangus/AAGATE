@@ -29,7 +29,7 @@ it is imported only inside :meth:`AagateHookProvider.register_hooks`
 functions and :class:`AagateStrandsState` work — and are tested —
 without it installed. A stub model is enough to drive a
 real ``Agent`` end to end with no AWS account and no model key (see
-``tests/test_real_wiring.py``); Ollama works as a real local model
+``tests/test_real_wiring_aws.py``); Ollama works as a real local model
 but is not required.
 
 Strands also ships built-in OpenTelemetry
