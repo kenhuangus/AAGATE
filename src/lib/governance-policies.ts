@@ -54,8 +54,45 @@ export async function listGovernancePolicies(): Promise<GovernancePolicy[]> {
 export async function addGovernancePolicy(
   input: GovernancePolicyInput
 ): Promise<GovernancePolicy> {
-  const policy = signPolicy(input);
+  const policy = signPolicy({ ...input, enabled: input.enabled ?? true });
   policies = [policy, ...policies];
+  return policy;
+}
+
+/** Replace a policy, keeping the previous rule as a timestamped version. */
+export async function updateGovernancePolicy(
+  policyId: string,
+  input: GovernancePolicyInput
+): Promise<GovernancePolicy> {
+  const index = policies.findIndex((policy) => policy.id === policyId);
+  if (index === -1) throw new Error(`Governance policy ${policyId} not found.`);
+  const previous = policies[index];
+  const versions = [...(previous.versions ?? [])];
+  if (JSON.stringify(previous.rule) !== JSON.stringify(input.rule)) {
+    versions.push({
+      rule: previous.rule,
+      version: previous.version,
+      savedAt: new Date().toISOString(),
+    });
+  }
+  const policy = signPolicy({
+    ...input,
+    id: policyId,
+    enabled: input.enabled ?? previous.enabled ?? true,
+    versions: versions.slice(-20),
+  });
+  policies = [...policies.slice(0, index), policy, ...policies.slice(index + 1)];
+  return policy;
+}
+
+export async function setGovernancePolicyEnabled(
+  policyId: string,
+  enabled: boolean
+): Promise<GovernancePolicy> {
+  const index = policies.findIndex((policy) => policy.id === policyId);
+  if (index === -1) throw new Error(`Governance policy ${policyId} not found.`);
+  const policy = signPolicy({ ...policies[index], enabled });
+  policies = [...policies.slice(0, index), policy, ...policies.slice(index + 1)];
   return policy;
 }
 
@@ -63,12 +100,18 @@ export async function resetGovernancePolicies(): Promise<void> {
   policies = seedPolicies.map(signPolicy);
 }
 
-export async function evaluatePolicies(
+/**
+ * Pure dry-run evaluation against an explicit policy list (used by the
+ * policy-manager dry-run and by tests). Disabled policies never match.
+ */
+export function evaluatePoliciesAgainst(
+  policyList: GovernancePolicy[],
   input: PolicyEvaluationInput
-): Promise<PolicyEvaluationResult> {
+): PolicyEvaluationResult {
   const matchedPolicies: string[] = [];
 
-  for (const policy of policies) {
+  for (const policy of policyList) {
+    if (policy.enabled === false) continue;
     if (policy.rule.type === "role_action") {
       const roleMatch = policy.rule.allowRoles.includes(input.subject.role);
       const actionMatch =
@@ -93,4 +136,10 @@ export async function evaluatePolicies(
       : "No governance policy matched this request.";
 
   return { decision, matchedPolicies, explanation };
+}
+
+export async function evaluatePolicies(
+  input: PolicyEvaluationInput
+): Promise<PolicyEvaluationResult> {
+  return evaluatePoliciesAgainst(policies, input);
 }

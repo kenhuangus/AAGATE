@@ -1,10 +1,16 @@
 import { listTelemetry, type TelemetryEvent } from "@/lib/telemetry-stream";
-import { scoreAivss } from "@/lib/aivss";
 
 type UebaScore = {
   agentId: string;
   baselineScore: number;
-  aivssScore: number;
+  /**
+   * AIVSS is NOT derived from event counts. UEBA/QSAF scores are heuristics
+   * only. AIVSS is computed only when a real five-metric vector + CVSS-BTE
+   * is supplied for the agent/finding (see src/lib/aivss.ts); until then
+   * the finding is "not assessed".
+   */
+  aivssScore: number | null;
+  aivssStatus: "not-assessed";
   signals: string[];
 };
 
@@ -75,16 +81,12 @@ function buildUebaScores(events: TelemetryEvent[]): UebaScore[] {
     }, 0);
 
     const baselineScore = Math.min(100, weightedScore);
-    const aivss = scoreAivss({
-      exploitation: Math.min(10, baselineScore / 10),
-      impact: Math.min(10, baselineScore / 9),
-      detectability: Math.max(0, 10 - baselineScore / 10),
-    });
 
     return {
       agentId,
       baselineScore,
-      aivssScore: aivss.score,
+      aivssScore: null,
+      aivssStatus: "not-assessed",
       signals: Array.from(new Set(signals)),
     };
   });

@@ -31,6 +31,8 @@ import { Toaster } from "./ui/toaster";
 
 const navItems = [
   { href: "/", icon: Icons.Dashboard, label: "Overview" },
+  { href: "/incidents", icon: Icons.Incidents, label: "Incidents" },
+  { href: "/risk-calculator", icon: Icons.RiskCalculator, label: "Risk Calculator" },
   { href: "/anomaly-detection", icon: Icons.AnomalyDetection, label: "Anomaly Detection" },
   { href: "/policies", icon: Icons.PolicyManagement, label: "Policy Management" },
   { href: "/shadow-monitor", icon: Icons.ShadowMonitor, label: "Shadow Monitor" },

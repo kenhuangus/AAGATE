@@ -23,10 +23,19 @@ export type AgentLog = {
   message: string;
 };
 
+export type PolicyVersion = {
+  regoCode: string;
+  savedAt: string;
+};
+
 export type Policy = {
   id: string;
   name: string;
   description: string;
   control: string;
   regoCode: string;
+  /** Disabled policies are shown but not enforced. Defaults to true. */
+  enabled?: boolean;
+  /** Previous Rego versions, oldest first, each with the time it was superseded. */
+  versions?: PolicyVersion[];
 };

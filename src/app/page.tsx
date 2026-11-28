@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { getGovernanceEvents } from "@/lib/governance-store";
 import { getDemoAgents, getLiveAgents } from "@/lib/telemetry-agent-store";
 import { listKillSwitches } from "@/lib/killswitch";
 import { parseOverviewMode } from "@/lib/agent-filters";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
@@ -64,7 +66,16 @@ export default async function DashboardPage({
       <PageHeader
         title="Agent Overview"
         description="A summary of all registered AI agents and their current status."
-      />
+      >
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/api/reports?format=csv">Export CSV</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/api/reports?format=summary">Export summary</Link>
+          </Button>
+        </div>
+      </PageHeader>
       <div className="grid gap-6">
         <AgentOverview agents={overviewAgents} riskHistory={overallRiskHistory} mode={mode} />
         <Card>

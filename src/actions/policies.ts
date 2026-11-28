@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { createPolicy, updatePolicy } from "@/lib/data-store";
+import { createPolicy, setPolicyEnabled, updatePolicy } from "@/lib/data-store";
 
 const policySchema = z.object({
   name: z.string().min(1, "Policy name is required."),
@@ -23,6 +23,12 @@ export async function createPolicyAction(input: PolicyFormValues) {
 export async function updatePolicyAction(policyId: string, input: PolicyFormValues) {
   const validated = policySchema.parse(input);
   const policy = await updatePolicy(policyId, validated);
+  revalidatePath("/policies");
+  return policy;
+}
+
+export async function togglePolicyAction(policyId: string, enabled: boolean) {
+  const policy = await setPolicyEnabled(policyId, enabled);
   revalidatePath("/policies");
   return policy;
 }

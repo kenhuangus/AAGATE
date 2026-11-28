@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPolicies } from "@/lib/data-store";
 import { getTelemetryAgentById } from "@/lib/telemetry-agent-store";
 import { getKillSwitch } from "@/lib/killswitch";
 import { QuarantineControls } from "@/components/quarantine-controls";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,7 +39,16 @@ export default async function AgentDetailPage({
           </div>
         }
         description={`Details for ${agent.type} agent, version ${agent.version}.`}
-      />
+      >
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`/risk-calculator?agentId=${encodeURIComponent(agent.id)}`}>Open in calculator</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={`/api/reports?format=csv&agentId=${encodeURIComponent(agent.id)}`}>Export CSV</Link>
+          </Button>
+        </div>
+      </PageHeader>
 
       <Card className="mb-6">
         <CardHeader>

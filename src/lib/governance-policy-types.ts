@@ -20,6 +20,18 @@ export const governancePolicySchema = z.object({
   version: z.string(),
   rule: policyRuleSchema,
   signature: z.string(),
+  /** Disabled policies are skipped by evaluation. Defaults to true. */
+  enabled: z.boolean().optional(),
+  /** Previous rule versions, each with the time it was superseded. */
+  versions: z
+    .array(
+      z.object({
+        rule: policyRuleSchema,
+        version: z.string(),
+        savedAt: z.string(),
+      })
+    )
+    .optional(),
 });
 
 export type GovernancePolicy = z.infer<typeof governancePolicySchema>;
