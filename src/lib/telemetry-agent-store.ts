@@ -1,10 +1,18 @@
 import { getAgents, getAgentById } from "@/lib/data-store";
 import { listTelemetry } from "@/lib/telemetry-stream";
 import type { Agent } from "@/lib/types";
+import { agents as mockAgents } from "@/lib/mock-data";
 import {
   deriveAgentFromTelemetry,
   filterTelemetryForAgent,
 } from "@/lib/telemetry-scoring";
+
+/** Ids of the four demo agents shipped in mock data. */
+export const MOCK_AGENT_IDS = new Set(mockAgents.map((agent) => agent.id));
+
+export function isMockAgentId(agentId: string): boolean {
+  return MOCK_AGENT_IDS.has(agentId);
+}
 
 type AgentSeed = Omit<Agent, "riskScore" | "riskHistory" | "logs" | "status" | "lastCheckIn"> &
   Partial<Pick<Agent, "riskScore" | "riskHistory" | "logs" | "status" | "lastCheckIn">>;
@@ -106,4 +114,90 @@ export async function getTelemetryAgentById(agentId: string): Promise<Agent | un
 
   const agentTelemetry = filterTelemetryForAgent(telemetryEvents, seed.id);
   return buildAgentFromTelemetry(seed, agentTelemetry);
+}
+
+/**
+ * Seed for an agent that shows up in telemetry without an ANS registration
+ * (for example a heartbeat). The agent id doubles as the display name until
+ * the agent registers with a real name.
+ */
+const buildAgentSeedFromTelemetryEvent = (
+  event: { payload: Record<string, unknown> }
+): AgentSeed | null => {
+  const payload = event.payload;
+  const agent = payload.agent;
+  if (agent && typeof agent === "object") {
+    const seed = buildAgentSeedFromRegistration(payload);
+    if (seed) return seed;
+    const agentRecord = agent as Record<string, unknown>;
+    if (typeof agentRecord.id === "string") {
+      return {
+        id: agentRecord.id,
+        name: typeof agentRecord.name === "string" ? agentRecord.name : agentRecord.id,
+        type: "Autonomous Agent",
+        model: typeof agentRecord.model === "string" ? agentRecord.model : "unknown",
+        version: typeof agentRecord.version === "string" ? agentRecord.version : "unknown",
+        policies: [],
+      };
+    }
+    return null;
+  }
+  if (typeof payload.agentId === "string") {
+    return {
+      id: payload.agentId,
+      name: payload.agentId,
+      type: "Autonomous Agent",
+      model: "unknown",
+      version: "unknown",
+      policies: [],
+    };
+  }
+  return null;
+};
+
+const buildAgentsFromSeeds = (
+  seeds: Map<string, AgentSeed>,
+  telemetryEvents: Awaited<ReturnType<typeof listTelemetry>>
+): Agent[] =>
+  Array.from(seeds.values()).map((seed) => {
+    const agentTelemetry = filterTelemetryForAgent(telemetryEvents, seed.id);
+    return buildAgentFromTelemetry(seed, agentTelemetry);
+  });
+
+/**
+ * Live agents only: ANS-registered agents plus agents derived from
+ * telemetry. Mock agents (the four demo agents in mock data) never appear
+ * here, even though they live in the data store.
+ */
+export async function getLiveAgents(): Promise<Agent[]> {
+  const telemetryEvents = await listTelemetry();
+  const seeds = new Map<string, AgentSeed>();
+
+  telemetryEvents.forEach((event) => {
+    if (event.eventType === "agent.registered") {
+      const seed = buildAgentSeedFromRegistration(event.payload);
+      if (seed && !isMockAgentId(seed.id) && !seeds.has(seed.id)) {
+        seeds.set(seed.id, seed);
+      }
+    }
+  });
+
+  telemetryEvents.forEach((event) => {
+    const seed = buildAgentSeedFromTelemetryEvent(event);
+    if (seed && !isMockAgentId(seed.id) && !seeds.has(seed.id)) {
+      seeds.set(seed.id, seed);
+    }
+  });
+
+  return buildAgentsFromSeeds(seeds, telemetryEvents);
+}
+
+/** Demo agents only: the four mock agents, enriched with any telemetry. */
+export async function getDemoAgents(): Promise<Agent[]> {
+  const telemetryEvents = await listTelemetry();
+  const seeds = new Map<string, AgentSeed>();
+  mockAgents.forEach((agent) => {
+    seeds.set(agent.id, agent);
+  });
+  return buildAgentsFromSeeds(seeds, telemetryEvents);
 }

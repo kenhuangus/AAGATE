@@ -29,9 +29,9 @@ export async function POST(request: Request) {
       agent: {
         id: record.id,
         name: record.name,
-        type: "Agent",
-        model: "unknown",
-        version: "unknown",
+        type: payload.type ?? "Agent",
+        model: payload.model ?? "unknown",
+        version: payload.version ?? "unknown",
         capabilities: record.capabilities,
         identity: record.identity,
       },

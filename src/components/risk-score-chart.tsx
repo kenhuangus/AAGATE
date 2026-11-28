@@ -2,8 +2,11 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { Button } from "@/components/ui/button"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type { RiskHistory } from "@/lib/types"
+import type { TimeRange } from "@/lib/agent-filters"
+import { TIME_RANGE_LABELS } from "@/lib/agent-filters"
 
 const chartConfig = {
   riskScore: {
@@ -17,14 +20,40 @@ interface RiskScoreChartProps {
   title?: string;
   description?: string;
   className?: string;
+  /** Optional time-range control; when omitted the chart shows all data. */
+  range?: TimeRange;
+  onRangeChange?: (range: TimeRange) => void;
+  /** Shown when the selected range held no points and all history is displayed instead. */
+  rangeNote?: string | null;
 }
 
-export function RiskScoreChart({ data, title = "Risk Score Trend", description = "Visual representation of agent risk over time.", className }: RiskScoreChartProps) {
+export function RiskScoreChart({ data, title = "Risk Score Trend", description = "Visual representation of agent risk over time.", className, range, onRangeChange, rangeNote }: RiskScoreChartProps) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          {range && onRangeChange && (
+            <div className="flex gap-1" role="group" aria-label="Time range">
+              {(Object.keys(TIME_RANGE_LABELS) as TimeRange[]).map((option) => (
+                <Button
+                  key={option}
+                  variant={range === option ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => onRangeChange(option)}
+                >
+                  {option}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        {rangeNote && (
+          <p className="text-xs text-muted-foreground">{rangeNote}</p>
+        )}
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="h-[250px] w-full">

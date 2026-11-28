@@ -11,6 +11,10 @@ export type AgentRegistration = {
   name: string;
   capabilities: string[];
   publicKey: string;
+  /** Display fields carried through to the overview; optional for API callers. */
+  type?: string;
+  model?: string;
+  version?: string;
 };
 
 export type AgentRecord = AgentRegistration & {

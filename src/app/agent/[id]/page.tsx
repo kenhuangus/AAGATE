@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getPolicies } from "@/lib/data-store";
 import { getTelemetryAgentById } from "@/lib/telemetry-agent-store";
+import { getKillSwitch } from "@/lib/killswitch";
+import { QuarantineControls } from "@/components/quarantine-controls";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,6 +25,7 @@ export default async function AgentDetailPage({
 
   const policies = await getPolicies();
   const agentPolicies = policies.filter((policy) => agent.policies.includes(policy.id));
+  const quarantine = await getKillSwitch(id);
 
   return (
     <>
@@ -35,6 +38,23 @@ export default async function AgentDetailPage({
         }
         description={`Details for ${agent.type} agent, version ${agent.version}.`}
       />
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Quarantine</CardTitle>
+          <CardDescription>
+            Quarantine blocks the agent at the tool gateway. The action is recorded
+            in Recent Governance Events.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <QuarantineControls
+            agentId={agent.id}
+            agentName={agent.name}
+            quarantine={quarantine ?? null}
+          />
+        </CardContent>
+      </Card>
 
       <Tabs defaultValue="metrics" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
