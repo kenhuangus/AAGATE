@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { listIncidents, type IncidentType } from "@/lib/incidents";
+import { listIncidents, type IncidentSeverity, type IncidentType } from "@/lib/incidents";
 import { getTelemetryAgents } from "@/lib/telemetry-agent-store";
 import { PageHeader } from "@/components/page-header";
+import { SavedViews } from "@/components/saved-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,9 +20,14 @@ const TYPES: IncidentType[] = ["anomaly", "policy-violation", "loop", "starvatio
 export default async function IncidentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ agent?: string; type?: string; status?: string }>;
+  searchParams: Promise<{ agent?: string; type?: string; status?: string; severity?: string }>;
 }) {
-  const { agent: agentFilter, type: typeFilter, status: statusFilter } = await searchParams;
+  const {
+    agent: agentFilter,
+    type: typeFilter,
+    status: statusFilter,
+    severity: severityFilter,
+  } = await searchParams;
   const [incidents, agents] = await Promise.all([listIncidents(), getTelemetryAgents()]);
   const agentNames = new Map(agents.map((a) => [a.id, a.name]));
 
@@ -29,8 +35,19 @@ export default async function IncidentsPage({
     if (agentFilter && incident.agentId !== agentFilter) return false;
     if (typeFilter && incident.type !== typeFilter) return false;
     if (statusFilter && incident.status !== statusFilter) return false;
+    if (severityFilter && incident.severity !== severityFilter) return false;
     return true;
   });
+
+  // The current view as a query string, for SavedViews (save/apply/delete).
+  const currentQuery = new URLSearchParams(
+    Object.entries({
+      ...(agentFilter ? { agent: agentFilter } : {}),
+      ...(typeFilter ? { type: typeFilter } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(severityFilter ? { severity: severityFilter } : {}),
+    })
+  ).toString();
 
   const openCount = incidents.filter((i) => i.status !== "Resolved").length;
 
@@ -40,6 +57,9 @@ export default async function IncidentsPage({
         title="Incidents"
         description={`${openCount} open incident${openCount === 1 ? "" : "s"} — highest severity first. Acknowledge, assign, contain, and resolve from the detail view.`}
       >
+        <Button variant="outline" asChild>
+          <Link href="/digest">Weekly digest</Link>
+        </Button>
         <Button variant="outline" asChild>
           <Link href="/alerts">Alert settings</Link>
         </Button>
@@ -70,9 +90,18 @@ export default async function IncidentsPage({
                   <option key={status} value={status}>{status}</option>
                 ))}
               </select>
+              <select name="severity" defaultValue={severityFilter ?? ""} className="rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="">All severities</option>
+                {(["Critical", "High", "Medium", "Low"] as IncidentSeverity[]).map((severity) => (
+                  <option key={severity} value={severity}>{severity}</option>
+                ))}
+              </select>
               <Button type="submit" variant="outline">Apply</Button>
               <Button type="submit" variant="ghost" formAction="/incidents">Clear</Button>
             </form>
+            <div className="mt-4 border-t pt-4">
+              <SavedViews path="/incidents" currentQuery={currentQuery} />
+            </div>
           </CardContent>
         </Card>
 

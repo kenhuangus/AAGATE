@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RiskScoreChart } from "@/components/risk-score-chart";
+import { SavedViews } from "@/components/saved-views";
 import type { Agent, RiskHistory } from "@/lib/types";
 import {
   filterAgents,
@@ -67,12 +68,43 @@ export function AgentOverview({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("All");
-  const [riskBand, setRiskBand] = useState<RiskBand>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("risk-desc");
+  // Filters are URL searchParams, so a saved view (path + query string)
+  // reproduces them exactly and a reload shows the same filter.
+  const parseStatus = (value: string | null): StatusFilter =>
+    value === "Online" || value === "Warning" || value === "Offline" ? value : "All";
+  const parseRiskBand = (value: string | null): RiskBand =>
+    value === "low" || value === "medium" || value === "high" ? value : "all";
+  const parseSortKey = (value: string | null): SortKey =>
+    value === "risk-asc" || value === "checkin-desc" || value === "checkin-asc"
+      ? value
+      : "risk-desc";
+
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [status, setStatus] = useState<StatusFilter>(() => parseStatus(searchParams.get("status")));
+  const [riskBand, setRiskBand] = useState<RiskBand>(() => parseRiskBand(searchParams.get("riskBand")));
+  const [sortKey, setSortKey] = useState<SortKey>(() => parseSortKey(searchParams.get("sort")));
   const [range, setRange] = useState<TimeRange>("7d");
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
+
+  // Keep the URL in step with the filters (debounced so typing does not
+  // rewrite the URL on every keystroke). The URL is what SavedViews saves.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (query) params.set("q", query);
+      else params.delete("q");
+      if (status !== "All") params.set("status", status);
+      else params.delete("status");
+      if (riskBand !== "all") params.set("riskBand", riskBand);
+      else params.delete("riskBand");
+      if (sortKey !== "risk-desc") params.set("sort", sortKey);
+      else params.delete("sort");
+      params.set("mode", mode);
+      router.replace(`${pathname}?${params.toString()}`);
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, status, riskBand, sortKey]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -97,6 +129,16 @@ export function AgentOverview({
     () => filterRiskHistoryByRange(riskHistory, range),
     [riskHistory, range]
   );
+
+  const currentQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("mode", mode);
+    if (query) params.set("q", query);
+    if (status !== "All") params.set("status", status);
+    if (riskBand !== "all") params.set("riskBand", riskBand);
+    if (sortKey !== "risk-desc") params.set("sort", sortKey);
+    return params.toString();
+  }, [mode, query, status, riskBand, sortKey]);
   const rangeNote = chart.fellBackToAllHistory
     ? `No risk data in the last ${TIME_RANGE_LABELS[range]}; showing all available history instead.`
     : null;
@@ -210,6 +252,10 @@ export function AgentOverview({
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="mb-4 border-t pt-4">
+            <SavedViews path="/" currentQuery={currentQuery} />
           </div>
 
           <Table>

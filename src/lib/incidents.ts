@@ -50,6 +50,8 @@ export type Incident = {
   ssvcDecision: BodDecision | null;
   firstSeen: string;
   status: IncidentStatus;
+  /** ISO timestamp set when the incident moves to Resolved; absent otherwise. Added Phase 4 for weekly "resolved in week" counts. */
+  resolvedAt?: string;
   assignee?: string;
   evidence: {
     logs: string[];
@@ -60,7 +62,7 @@ export type Incident = {
   notes: IncidentNote[];
 };
 
-export type IncidentInput = Omit<Incident, "id" | "firstSeen" | "status" | "notes"> & {
+export type IncidentInput = Omit<Incident, "id" | "firstSeen" | "status" | "notes" | "resolvedAt"> & {
   firstSeen?: string;
 };
 
@@ -150,6 +152,9 @@ export async function transitionIncident(
   const updated: Incident = {
     ...current,
     status: to,
+    // Phase 4: resolving stamps the time, so the weekly digest can count
+    // incidents resolved inside the week. No other transition sets it.
+    ...(to === "Resolved" ? { resolvedAt: new Date().toISOString() } : {}),
     notes:
       note !== undefined
         ? [...current.notes, { timestamp: new Date().toISOString(), author, text: note }]

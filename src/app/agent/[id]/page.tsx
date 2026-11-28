@@ -6,6 +6,7 @@ import { getKillSwitch } from "@/lib/killswitch";
 import { listTelemetry } from "@/lib/telemetry-stream";
 import { buildToolTimeline } from "@/lib/tool-timeline";
 import { QuarantineControls } from "@/components/quarantine-controls";
+import { RecordVisit } from "@/components/recent-tracker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +35,7 @@ export default async function AgentDetailPage({
 
   return (
     <>
+      <RecordVisit kind="agent" id={agent.id} name={agent.name} href={`/agent/${agent.id}`} />
       <PageHeader
         title={
           <div className="flex items-center gap-2">

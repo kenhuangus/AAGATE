@@ -28,11 +28,14 @@ import {
 import { cn } from "@/lib/utils";
 import { Icons } from "./icons";
 import { Toaster } from "./ui/toaster";
+import { RecentList } from "./recent-tracker";
 
 const navItems = [
   { href: "/", icon: Icons.Dashboard, label: "Overview" },
   { href: "/events", icon: Icons.LiveEvents, label: "Live Events" },
   { href: "/incidents", icon: Icons.Incidents, label: "Incidents" },
+  { href: "/digest", icon: Icons.Digest, label: "Weekly Digest" },
+  { href: "/scorecard", icon: Icons.Scorecard, label: "Scorecard" },
   { href: "/risk-calculator", icon: Icons.RiskCalculator, label: "Risk Calculator" },
   { href: "/anomaly-detection", icon: Icons.AnomalyDetection, label: "Anomaly Detection" },
   { href: "/policies", icon: Icons.PolicyManagement, label: "Policy Management" },
@@ -75,6 +78,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
+          <div className="mt-4 border-t">
+            <RecentList />
+          </div>
         </SidebarContent>
         <SidebarFooter className="group-data-[collapsible=icon]:hidden">
           <div className="p-2 text-xs text-center text-muted-foreground">

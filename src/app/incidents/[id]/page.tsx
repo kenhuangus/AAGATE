@@ -11,6 +11,7 @@ import {
   resolveIncidentAction,
 } from "@/actions/incidents";
 import { PageHeader } from "@/components/page-header";
+import { RecordVisit } from "@/components/recent-tracker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,6 +56,7 @@ export default async function IncidentDetailPage({
 
   return (
     <>
+      <RecordVisit kind="incident" id={incident.id} name={incident.title} href={`/incidents/${incident.id}`} />
       <PageHeader
         title={incident.title}
         description={`${incident.type} · ${incident.severity} severity · first seen ${new Date(incident.firstSeen).toLocaleString()}`}
