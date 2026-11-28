@@ -39,7 +39,11 @@ export default async function IncidentsPage({
       <PageHeader
         title="Incidents"
         description={`${openCount} open incident${openCount === 1 ? "" : "s"} — highest severity first. Acknowledge, assign, contain, and resolve from the detail view.`}
-      />
+      >
+        <Button variant="outline" asChild>
+          <Link href="/alerts">Alert settings</Link>
+        </Button>
+      </PageHeader>
       <div className="grid gap-6">
         <Card>
           <CardHeader>

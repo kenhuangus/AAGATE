@@ -80,6 +80,7 @@ export default function NewAgentPage() {
   const [usedDemoKey, setUsedDemoKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sdkLang, setSdkLang] = useState<"typescript" | "python">("typescript");
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -127,6 +128,22 @@ export default function NewAgentPage() {
         2
       )
     : "";
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:9002";
+  const sdkSnippet =
+    sdkLang === "typescript"
+      ? `import { AagateClient } from "@aagate/agent-sdk";
+
+const client = new AagateClient({ baseUrl: "${origin}", agentId: "${result?.id ?? ""}" });
+const stopHeartbeat = client.startHeartbeat(); // every 60s
+await client.reportToolCall({ tool: "summarize", target: "https://example.com/report", result: "ok" });
+await client.reportEvent({ type: "anomaly", severity: "Low", message: "First run completed." });`
+      : `from aagate_sdk import AagateClient
+
+client = AagateClient("${origin}", agent_id="${result?.id ?? ""}")
+stop_heartbeat = client.start_heartbeat()  # every 60s
+client.report_tool_call(tool="summarize", target="https://example.com/report", result="ok")
+client.report_event(event_type="anomaly", severity="Low", message="First run completed.")`;
 
   return (
     <>
@@ -260,6 +277,33 @@ export default function NewAgentPage() {
                 <div className="text-xs text-muted-foreground">Registration summary</div>
                 <pre className="overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{snippet}</pre>
                 <CopyButton value={snippet} label="registration summary" />
+              </div>
+              <div className="space-y-2">
+                <div className="text-xs text-muted-foreground">
+                  Connect with the SDK — copy, run, and this agent starts sending heartbeats and tool calls
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={sdkLang === "typescript" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSdkLang("typescript")}
+                  >
+                    TypeScript
+                  </Button>
+                  <Button
+                    variant={sdkLang === "python" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSdkLang("python")}
+                  >
+                    Python
+                  </Button>
+                </div>
+                <pre className="overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{sdkSnippet}</pre>
+                <CopyButton value={sdkSnippet} label="SDK snippet" />
+                <p className="text-xs text-muted-foreground">
+                  Full SDK and a 20-line example: packages/agent-sdk/typescript and
+                  packages/agent-sdk/python in the repo.
+                </p>
               </div>
               <Button onClick={() => setStep(3)}>Continue to step 3</Button>
             </CardContent>

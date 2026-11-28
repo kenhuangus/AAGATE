@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getPolicies } from "@/lib/data-store";
 import { getTelemetryAgentById } from "@/lib/telemetry-agent-store";
 import { getKillSwitch } from "@/lib/killswitch";
+import { listTelemetry } from "@/lib/telemetry-stream";
+import { buildToolTimeline } from "@/lib/tool-timeline";
 import { QuarantineControls } from "@/components/quarantine-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,7 @@ export default async function AgentDetailPage({
   const policies = await getPolicies();
   const agentPolicies = policies.filter((policy) => agent.policies.includes(policy.id));
   const quarantine = await getKillSwitch(id);
+  const timeline = buildToolTimeline(await listTelemetry(), id);
 
   return (
     <>
@@ -68,10 +71,11 @@ export default async function AgentDetailPage({
       </Card>
 
       <Tabs defaultValue="metrics" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="metrics">Metrics</TabsTrigger>
           <TabsTrigger value="logs">Logs</TabsTrigger>
           <TabsTrigger value="policies">Policies</TabsTrigger>
+          <TabsTrigger value="timeline">Timeline</TabsTrigger>
         </TabsList>
         <TabsContent value="metrics">
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mt-6">
@@ -157,6 +161,67 @@ export default async function AgentDetailPage({
                   </div>
                 ))}
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="timeline">
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>Tool timeline</CardTitle>
+              <CardDescription>
+                Tool calls in order, from real telemetry. Allow/deny and policy
+                ids come from the tool gateway; the AIVSS score shows only when
+                the event carries one, otherwise “—”.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {timeline.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No tool calls recorded yet. Use the SDK reportToolCall, or
+                  send a request through the tool gateway.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Tool</TableHead>
+                      <TableHead>Target</TableHead>
+                      <TableHead>Decision</TableHead>
+                      <TableHead>Policies</TableHead>
+                      <TableHead>AIVSS</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {timeline.map((call, index) => (
+                      <TableRow key={`${call.timestamp}-${index}`}>
+                        <TableCell className="whitespace-nowrap">
+                          {new Date(call.timestamp).toLocaleString()}
+                        </TableCell>
+                        <TableCell className="font-mono text-sm">{call.tool}</TableCell>
+                        <TableCell className="font-mono text-sm break-all">{call.target}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              call.decision === "allow"
+                                ? "default"
+                                : call.decision === "deny"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {call.decision}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-sm">
+                          {call.policyIds.length > 0 ? call.policyIds.join(", ") : "—"}
+                        </TableCell>
+                        <TableCell>{call.aivssScore === null ? "—" : call.aivssScore}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

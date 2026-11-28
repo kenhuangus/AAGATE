@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getLiveAgents } from "@/lib/telemetry-agent-store";
-import { listIncidents } from "@/lib/incidents";
-import { listPolicyAudit } from "@/lib/governance-audit";
-import { listKillSwitches } from "@/lib/killswitch";
+import { buildReportSummary, type ReportSummary } from "@/lib/reports";
 import type { Agent } from "@/lib/types";
 
 /**
@@ -22,18 +20,7 @@ import type { Agent } from "@/lib/types";
  * GET /api/reports?days=N — policy-decision window in days (default 7).
  */
 
-type Summary = {
-  generatedAt: string;
-  windowDays: number;
-  agentsByStatus: Record<string, number>;
-  incidentsBySeverity: Record<string, number>;
-  incidentsByStatus: Record<string, number>;
-  topRiskiestAgents: { id: string; name: string; riskScore: number; status: string }[];
-  policyDecisionsLastWindow: { total: number; allow: number; deny: number };
-  quarantinedAgents: number;
-  totalAgents: number;
-  totalIncidents: number;
-};
+type Summary = ReportSummary;
 
 function csvCell(value: string | number): string {
   const text = String(value);
@@ -43,59 +30,6 @@ function csvCell(value: string | number): string {
 
 function csvRow(values: (string | number)[]): string {
   return values.map(csvCell).join(",");
-}
-
-export async function buildReportSummary(
-  agents: Agent[],
-  windowDays: number
-): Promise<Summary> {
-  const [incidents, audit, killSwitches] = await Promise.all([
-    listIncidents(),
-    listPolicyAudit(),
-    listKillSwitches(),
-  ]);
-  const windowStart = Date.now() - windowDays * 24 * 60 * 60 * 1000;
-  const recentAudit = audit.filter(
-    (entry) => new Date(entry.timestamp).getTime() >= windowStart
-  );
-
-  const agentsByStatus: Record<string, number> = {};
-  for (const agent of agents) {
-    agentsByStatus[agent.status] = (agentsByStatus[agent.status] ?? 0) + 1;
-  }
-  const incidentsBySeverity: Record<string, number> = {};
-  const incidentsByStatus: Record<string, number> = {};
-  for (const incident of incidents) {
-    incidentsBySeverity[incident.severity] =
-      (incidentsBySeverity[incident.severity] ?? 0) + 1;
-    incidentsByStatus[incident.status] =
-      (incidentsByStatus[incident.status] ?? 0) + 1;
-  }
-
-  return {
-    generatedAt: new Date().toISOString(),
-    windowDays,
-    agentsByStatus,
-    incidentsBySeverity,
-    incidentsByStatus,
-    topRiskiestAgents: [...agents]
-      .sort((a, b) => b.riskScore - a.riskScore)
-      .slice(0, 5)
-      .map((agent) => ({
-        id: agent.id,
-        name: agent.name,
-        riskScore: agent.riskScore,
-        status: agent.status,
-      })),
-    policyDecisionsLastWindow: {
-      total: recentAudit.length,
-      allow: recentAudit.filter((e) => e.decision === "allow").length,
-      deny: recentAudit.filter((e) => e.decision === "deny").length,
-    },
-    quarantinedAgents: killSwitches.length,
-    totalAgents: agents.length,
-    totalIncidents: incidents.length,
-  };
 }
 
 function toCsv(agents: Agent[], summary: Summary): string {

@@ -1,3 +1,4 @@
+import { Activity } from "lucide-react";
 import { Bot, Calculator, GitCompareArrows, LayoutDashboard, FileText, FlaskConical, ShieldAlert, TriangleAlert, LucideProps } from 'lucide-react';
 
 export const Icons = {
@@ -23,6 +24,7 @@ export const Icons = {
   Agents: Bot,
   Incidents: TriangleAlert,
   RiskCalculator: Calculator,
+  LiveEvents: Activity,
 };
 
 export default Icons;
