@@ -207,7 +207,7 @@ export default function AlertsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Quiet hours</CardTitle>
-            <CardDescription>Alerts are suppressed during quiet hours.</CardDescription>
+            <CardDescription>Alerts are suppressed during quiet hours (UTC).</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-end gap-4">
             <div className="space-y-2">

@@ -135,8 +135,10 @@ export type EvaluateAlertsInput = {
 
 const NO_HEARTBEAT_MS = 10 * 60 * 1000;
 
+// Quiet-hours times are UTC: using local hours made suppression depend on the
+// server's timezone (23:30Z read as 18:30 in EST and did not suppress).
 const minutesToTime = (date: Date): string =>
-  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
 
 function inQuietHours(now: Date, quietHours: QuietHours): boolean {
   if (!quietHours.enabled) return false;
