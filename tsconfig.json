@@ -29,6 +29,7 @@
     "packages/agent-sdk/openai/**/*",
     "packages/agent-sdk/anthropic/**/*",
     "packages/agent-sdk/aws/**/*",
-    "packages/agent-sdk/gcp/**/*"
+    "packages/agent-sdk/gcp/**/*",
+    "packages/agent-sdk/microsoft/**/*"
   ]
 }

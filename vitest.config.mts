@@ -17,6 +17,7 @@ export default defineConfig({
       "packages/agent-sdk/anthropic/typescript/src/**/*.test.ts",
       "packages/agent-sdk/aws/typescript/src/**/*.test.ts",
       "packages/agent-sdk/gcp/typescript/src/**/*.test.ts",
+      "packages/agent-sdk/microsoft/typescript/src/**/*.test.ts",
       "packages/agent-sdk/openai/typescript/src/**/*.test.ts",
     ],
   },
