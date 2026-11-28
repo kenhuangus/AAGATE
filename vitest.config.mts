@@ -15,6 +15,7 @@ export default defineConfig({
     include: [
       "src/**/*.test.ts",
       "packages/agent-sdk/anthropic/typescript/src/**/*.test.ts",
+      "packages/agent-sdk/gcp/typescript/src/**/*.test.ts",
       "packages/agent-sdk/openai/typescript/src/**/*.test.ts",
     ],
   },
