@@ -1,0 +1,33 @@
+{
+  "name": "@aagate/gcp-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AAGATE adapter for Google ADK: report ADK agent tool calls, decisions, and run lifecycle as AAGATE telemetry via before_tool/after_tool callbacks.",
+  "main": "typescript/src/index.ts",
+  "types": "typescript/src/index.ts",
+  "exports": {
+    ".": "./typescript/src/index.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "example": "node --experimental-strip-types typescript/examples/quickstart.ts",
+    "example:offline": "node --experimental-strip-types typescript/examples/offline-example.ts",
+    "typecheck": "tsc --noEmit -p typescript/tsconfig.json"
+  },
+  "peerDependencies": {
+    "@google/adk": "^2.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@google/adk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@google/adk": "^2.5.0",
+    "vitest": "^3.2.7",
+    "zod": "^4.6.7"
+  }
+}
