@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aagate-aws"
+version = "0.1.0"
+description = "AAGATE adapter for AWS: report Bedrock agent trace streams and Strands agent hook events as AAGATE telemetry."
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+# Live runs and the real-wiring tests only. The pure trace parsing,
+# hook mapping, and unit tests run without either package.
+# PINNED: trace shapes and hook events are verified against exactly
+# these releases (verified 2026-11-28).
+bedrock = ["boto3==1.44.13"]
+strands = ["strands-agents==1.68.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aagate_aws*"]
