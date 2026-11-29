@@ -1,5 +1,5 @@
 import { Activity } from "lucide-react";
-import { Bot, Calculator, GitCompareArrows, LayoutDashboard, FileText, FlaskConical, ShieldAlert, TriangleAlert, Mail, BarChart3, LucideProps } from 'lucide-react';
+import { Bot, Calculator, GitCompareArrows, LayoutDashboard, FileText, FlaskConical, ShieldAlert, ShieldX, TriangleAlert, Mail, BarChart3, LucideProps } from 'lucide-react';
 
 export const Icons = {
   Logo: (props: LucideProps) => (
@@ -21,6 +21,7 @@ export const Icons = {
   PolicyManagement: FileText,
   ShadowMonitor: GitCompareArrows,
   ViolationAnalysis: FlaskConical,
+  PromptInjection: ShieldX,
   Agents: Bot,
   Incidents: TriangleAlert,
   RiskCalculator: Calculator,

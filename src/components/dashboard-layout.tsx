@@ -42,6 +42,7 @@ const navItems = [
   { href: "/policies", icon: Icons.PolicyManagement, label: "Policy Management" },
   { href: "/shadow-monitor", icon: Icons.ShadowMonitor, label: "Shadow Monitor" },
   { href: "/violation-analysis", icon: Icons.ViolationAnalysis, label: "Violation Analysis" },
+  { href: "/prompt-injection", icon: Icons.PromptInjection, label: "Prompt Injection" },
 ];
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {

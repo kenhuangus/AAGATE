@@ -24,7 +24,8 @@ export type IncidentType =
   | "policy-violation"
   | "loop"
   | "starvation"
-  | "flooding";
+  | "flooding"
+  | "prompt-injection";
 
 export type IncidentSeverity = "Low" | "Medium" | "High" | "Critical";
 
