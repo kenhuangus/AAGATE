@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { Icons } from "./icons";
 import { Toaster } from "./ui/toaster";
 import { RecentList } from "./recent-tracker";
+import { OPEN_COMMAND_PALETTE_EVENT } from "./command-palette";
 
 const navItems = [
   { href: "/", icon: Icons.Dashboard, label: "Overview" },
@@ -92,6 +93,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-10 flex items-center justify-between h-14 px-4 border-b bg-background/80 backdrop-blur-sm">
           <SidebarTrigger />
           <div className="flex items-center gap-4">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 text-muted-foreground"
+              onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))}
+            >
+              Search
+              <kbd className="rounded border bg-muted px-1 text-[10px] font-semibold">⌘K</kbd>
+            </Button>
             <span className="font-semibold">Agentic AI Governance</span>
             <UserNav />
           </div>
