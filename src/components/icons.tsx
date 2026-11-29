@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { Activity, LineChart } from "lucide-react";
 import { Bot, Calculator, GitCompareArrows, LayoutDashboard, FileText, FlaskConical, ShieldAlert, ShieldX, TriangleAlert, Mail, BarChart3, LucideProps } from 'lucide-react';
 
 export const Icons = {
@@ -22,6 +22,7 @@ export const Icons = {
   ShadowMonitor: GitCompareArrows,
   ViolationAnalysis: FlaskConical,
   PromptInjection: ShieldX,
+  BaselineProfiler: LineChart,
   Agents: Bot,
   Incidents: TriangleAlert,
   RiskCalculator: Calculator,

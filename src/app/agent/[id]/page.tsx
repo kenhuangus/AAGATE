@@ -50,6 +50,9 @@ export default async function AgentDetailPage({
             <Link href={`/risk-calculator?agentId=${encodeURIComponent(agent.id)}`}>Open in calculator</Link>
           </Button>
           <Button variant="outline" asChild>
+            <Link href={`/baselines?agentId=${encodeURIComponent(agent.id)}`}>View baseline</Link>
+          </Button>
+          <Button variant="outline" asChild>
             <Link href={`/api/reports?format=csv&agentId=${encodeURIComponent(agent.id)}`}>Export CSV</Link>
           </Button>
         </div>

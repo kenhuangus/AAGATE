@@ -25,7 +25,8 @@ export type IncidentType =
   | "loop"
   | "starvation"
   | "flooding"
-  | "prompt-injection";
+  | "prompt-injection"
+  | "baseline-drift";
 
 export type IncidentSeverity = "Low" | "Medium" | "High" | "Critical";
 

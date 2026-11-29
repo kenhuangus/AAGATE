@@ -43,6 +43,7 @@ const navItems = [
   { href: "/shadow-monitor", icon: Icons.ShadowMonitor, label: "Shadow Monitor" },
   { href: "/violation-analysis", icon: Icons.ViolationAnalysis, label: "Violation Analysis" },
   { href: "/prompt-injection", icon: Icons.PromptInjection, label: "Prompt Injection" },
+  { href: "/baselines", icon: Icons.BaselineProfiler, label: "Baseline Profiler" },
 ];
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
