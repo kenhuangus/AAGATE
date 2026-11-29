@@ -1,3 +1,9 @@
+import {
+  isAlertSnoozed,
+  type AlertTriageState,
+  type SnoozedAlertRef,
+} from "@/lib/alert-triage";
+
 /**
  * Alert rules, evaluation, and in-memory stores (globalThis, never module
  * scope — see telemetry-stream.ts for why). Pure evaluation lives in
@@ -98,6 +104,17 @@ export type DeliveryStatus =
   | "skipped — no channel configured"
   | "queued — no SMTP configured";
 
+// Triage types and the pure snooze check live in alert-triage.ts (no
+// imports, client-safe); the manager re-exports them so existing imports
+// from "@/lib/alert-manager" keep working.
+export {
+  SNOOZE_DURATIONS,
+  isAlertSnoozed,
+  type AlertTriageState,
+  type SnoozeDurationHours,
+  type SnoozedAlertRef,
+} from "@/lib/alert-triage";
+
 export type DeliveryRecord = {
   id: string;
   alertId: string;
@@ -131,6 +148,13 @@ export type EvaluateAlertsInput = {
   quietHours?: QuietHours;
   /** SSVC/BOD timeline per agent id, where one has been computed. */
   ssvcDecisions?: Record<string, string>;
+  /**
+   * Snoozed rule + agent pairs. A pair whose snoozedUntil is still in the
+   * future suppresses firing for that rule and agent until it expires;
+   * after expiry the alert fires again. Firing rules, thresholds, and
+   * quiet hours are unchanged — snooze only skips the listed pairs.
+   */
+  snoozed?: SnoozedAlertRef[];
 };
 
 const NO_HEARTBEAT_MS = 10 * 60 * 1000;
@@ -185,13 +209,25 @@ export function evaluateAlerts(input: EvaluateAlertsInput): Alert[] {
 
   if (inQuietHours(now, quietHours)) return [];
 
+  // Snoozed rule + agent pairs do not fire while the snooze is live.
+  // Expired snoozes are dropped here, so the alert returns automatically.
+  const snoozedKeys = new Set(
+    (input.snoozed ?? [])
+      .filter((s) => new Date(s.snoozedUntil).getTime() > now.getTime())
+      .map((s) => `${s.ruleId}:${s.agentId}`)
+  );
+
   const alerts: Alert[] = [];
   const agentById = new Map(input.agents.map((a) => [a.id, a]));
 
   for (const agent of input.agents) {
     if (isMuted(agent.id, mutes, now)) continue;
 
-    if (enabled.has("risk-over-70") && agent.riskScore > 70) {
+    if (
+      enabled.has("risk-over-70") &&
+      agent.riskScore > 70 &&
+      !snoozedKeys.has(`risk-over-70:${agent.id}`)
+    ) {
       const decision = input.ssvcDecisions?.[agent.id];
       alerts.push({
         id: `risk-over-70:${agent.id}:${nowIso}`,
@@ -208,7 +244,7 @@ export function evaluateAlerts(input: EvaluateAlertsInput): Alert[] {
       });
     }
 
-    if (enabled.has("no-heartbeat-10m")) {
+    if (enabled.has("no-heartbeat-10m") && !snoozedKeys.has(`no-heartbeat-10m:${agent.id}`)) {
       const lastBeat =
         lastHeartbeatMs(input.events, agent.id) ??
         (agent.lastCheckIn ? new Date(agent.lastCheckIn).getTime() : null);
@@ -232,6 +268,7 @@ export function evaluateAlerts(input: EvaluateAlertsInput): Alert[] {
   if (enabled.has("kill-switch")) {
     for (const killSwitch of input.killSwitches) {
       if (isMuted(killSwitch.agentId, mutes, now)) continue;
+      if (snoozedKeys.has(`kill-switch:${killSwitch.agentId}`)) continue;
       const agent = agentById.get(killSwitch.agentId);
       alerts.push({
         id: `kill-switch:${killSwitch.agentId}:${nowIso}`,
@@ -261,6 +298,8 @@ const MUTES_KEY = "__aagate_alert_mutes";
 const QUIET_KEY = "__aagate_alert_quiet_hours";
 const DELIVERIES_KEY = "__aagate_alert_deliveries";
 const ALERTS_KEY = "__aagate_alerts";
+const TRIAGE_KEY = "__aagate_alert_triage";
+const OPERATOR_KEY = "__aagate_alert_operator";
 
 type AlertGlobals = {
   [RULES_KEY]?: AlertRule[];
@@ -269,6 +308,8 @@ type AlertGlobals = {
   [QUIET_KEY]?: QuietHours;
   [DELIVERIES_KEY]?: DeliveryRecord[];
   [ALERTS_KEY]?: Alert[];
+  [TRIAGE_KEY]?: Record<string, AlertTriageState>;
+  [OPERATOR_KEY]?: string;
 };
 
 function getRulesStore(): AlertRule[] {
@@ -325,6 +366,15 @@ function getAlertsStore(): Alert[] {
   return store;
 }
 
+function getTriageStore(): Record<string, AlertTriageState> {
+  const store = (globalThis as AlertGlobals)[TRIAGE_KEY];
+  if (!store) {
+    (globalThis as AlertGlobals)[TRIAGE_KEY] = {};
+    return (globalThis as AlertGlobals)[TRIAGE_KEY] as Record<string, AlertTriageState>;
+  }
+  return store;
+}
+
 export async function getAlertRules(): Promise<AlertRule[]> {
   return getRulesStore().map((r) => ({ ...r }));
 }
@@ -347,6 +397,113 @@ export async function getDeliveries(): Promise<DeliveryRecord[]> {
 
 export async function getStoredAlerts(): Promise<Alert[]> {
   return getAlertsStore().slice();
+}
+
+export async function getTriageStates(): Promise<AlertTriageState[]> {
+  return Object.values(getTriageStore()).map((t) => ({ ...t }));
+}
+
+export async function getTriageState(alertId: string): Promise<AlertTriageState | null> {
+  const state = getTriageStore()[alertId];
+  return state ? { ...state } : null;
+}
+
+/** Write a triage state with no undefined-valued keys left behind. */
+function writeTriageState(state: AlertTriageState): AlertTriageState {
+  const clean: AlertTriageState = { alertId: state.alertId, acknowledged: state.acknowledged };
+  if (state.acknowledgedAt) clean.acknowledgedAt = state.acknowledgedAt;
+  if (state.assignedTo) clean.assignedTo = state.assignedTo;
+  if (state.assignedAt) clean.assignedAt = state.assignedAt;
+  if (state.snoozedUntil) clean.snoozedUntil = state.snoozedUntil;
+  getTriageStore()[state.alertId] = clean;
+  return { ...clean };
+}
+
+export async function setAlertAcknowledged(
+  alertId: string,
+  acknowledged: boolean,
+  now: Date = new Date()
+): Promise<AlertTriageState> {
+  const current = getTriageStore()[alertId] ?? { alertId, acknowledged: false };
+  const next = { ...current, acknowledged };
+  if (acknowledged) next.acknowledgedAt = now.toISOString();
+  else delete next.acknowledgedAt;
+  return writeTriageState(next);
+}
+
+/**
+ * Assign an alert to an operator (free text). A blank name clears the
+ * assignment. Assigning never changes acknowledgement or snooze state.
+ */
+export async function assignAlert(
+  alertId: string,
+  operator: string,
+  now: Date = new Date()
+): Promise<AlertTriageState> {
+  const current = getTriageStore()[alertId] ?? { alertId, acknowledged: false };
+  const name = operator.trim();
+  const next = { ...current };
+  if (name) {
+    next.assignedTo = name;
+    next.assignedAt = now.toISOString();
+  } else {
+    delete next.assignedTo;
+    delete next.assignedAt;
+  }
+  return writeTriageState(next);
+}
+
+/**
+ * Snooze an alert for 1, 4, or 24 hours. Returns null for any other
+ * duration. The snooze is a timestamp, so expiry needs no cleanup: once
+ * `now` passes snoozedUntil the alert is active and fires again.
+ */
+export async function snoozeAlert(
+  alertId: string,
+  hours: number,
+  now: Date = new Date()
+): Promise<AlertTriageState | null> {
+  if (hours !== 1 && hours !== 4 && hours !== 24) return null;
+  const current = getTriageStore()[alertId] ?? { alertId, acknowledged: false };
+  const next = {
+    ...current,
+    snoozedUntil: new Date(now.getTime() + hours * 60 * 60 * 1000).toISOString(),
+  };
+  return writeTriageState(next);
+}
+
+/** End a snooze early. Returns null when the alert has no triage state. */
+export async function clearAlertSnooze(alertId: string): Promise<AlertTriageState | null> {
+  const current = getTriageStore()[alertId];
+  if (!current) return null;
+  const next = { ...current };
+  delete next.snoozedUntil;
+  return writeTriageState(next);
+}
+
+/** Stored alerts that are not currently snoozed — the inbox active list. */
+export async function getActiveAlerts(now: Date = new Date()): Promise<Alert[]> {
+  const [alerts, triage] = await Promise.all([getStoredAlerts(), getTriageStates()]);
+  const byId = new Map(triage.map((t) => [t.alertId, t]));
+  return alerts.filter((alert) => !isAlertSnoozed(byId.get(alert.id), now));
+}
+
+/** Stored alerts whose snooze is still live. */
+export async function getSnoozedAlerts(now: Date = new Date()): Promise<Alert[]> {
+  const [alerts, triage] = await Promise.all([getStoredAlerts(), getTriageStates()]);
+  const byId = new Map(triage.map((t) => [t.alertId, t]));
+  return alerts.filter((alert) => isAlertSnoozed(byId.get(alert.id), now));
+}
+
+/** The current operator name for "assign to me", free text, blank by default. */
+export async function getCurrentOperator(): Promise<string> {
+  return (globalThis as AlertGlobals)[OPERATOR_KEY] ?? "";
+}
+
+export async function setCurrentOperator(name: string): Promise<string> {
+  const trimmed = name.trim();
+  (globalThis as AlertGlobals)[OPERATOR_KEY] = trimmed;
+  return trimmed;
 }
 
 export async function updateAlertRule(
@@ -405,7 +562,7 @@ export async function evaluateCurrentAlerts(): Promise<Alert[]> {
   const { listTelemetry } = await import("@/lib/telemetry-stream");
   const { listKillSwitches } = await import("@/lib/killswitch");
   const { listIncidents } = await import("@/lib/incidents");
-  const [agents, events, killSwitches, rules, mutes, quietHours, incidents] =
+  const [agents, events, killSwitches, rules, mutes, quietHours, incidents, storedAlerts, triage] =
     await Promise.all([
       getLiveAgents(),
       listTelemetry(),
@@ -414,12 +571,24 @@ export async function evaluateCurrentAlerts(): Promise<Alert[]> {
       getAlertMutes(),
       getQuietHours(),
       listIncidents(),
+      getStoredAlerts(),
+      getTriageStates(),
     ]);
   const ssvcDecisions: Record<string, string> = {};
   for (const incident of incidents) {
     if (incident.ssvcDecision) {
       ssvcDecisions[incident.agentId] = incident.ssvcDecision.recommended;
     }
+  }
+  // A snoozed stored alert suppresses re-firing of the same rule + agent
+  // until its snooze expires; expired snoozes are filtered in evaluateAlerts.
+  const storedById = new Map(storedAlerts.map((alert) => [alert.id, alert]));
+  const snoozed: SnoozedAlertRef[] = [];
+  for (const state of triage) {
+    if (!state.snoozedUntil) continue;
+    const alert = storedById.get(state.alertId);
+    if (!alert) continue;
+    snoozed.push({ ruleId: alert.ruleId, agentId: alert.agentId, snoozedUntil: state.snoozedUntil });
   }
   return evaluateAlerts({
     agents: agents.map((agent) => ({
@@ -435,6 +604,7 @@ export async function evaluateCurrentAlerts(): Promise<Alert[]> {
     mutes,
     quietHours,
     ssvcDecisions,
+    snoozed,
   });
 }
 

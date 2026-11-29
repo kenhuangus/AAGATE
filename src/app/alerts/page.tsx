@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AlertTriageInbox } from "@/components/alert-triage-inbox";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,16 +17,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type {
+  Alert,
   AlertMute,
   AlertRule,
+  AlertTriageState,
   ChannelConfig,
   DeliveryRecord,
   QuietHours,
+  SnoozeDurationHours,
 } from "@/lib/alert-manager";
 
 type AlertsData = {
   rules: AlertRule[];
   deliveries: DeliveryRecord[];
+  alerts: Alert[];
+  triage: AlertTriageState[];
+  operator: string;
   channels: ChannelConfig;
   mutes: AlertMute[];
   quietHours: QuietHours;
@@ -43,6 +50,7 @@ export default function AlertsPage() {
   const [quietEnd, setQuietEnd] = useState("07:00");
   const [quietEnabled, setQuietEnabled] = useState(false);
   const [muteAgentId, setMuteAgentId] = useState("");
+  const [operator, setOperator] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -57,6 +65,7 @@ export default function AlertsPage() {
       setQuietStart(payload.quietHours.start);
       setQuietEnd(payload.quietHours.end);
       setQuietEnabled(payload.quietHours.enabled);
+      setOperator(payload.operator ?? "");
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load alert settings.");
@@ -119,6 +128,31 @@ export default function AlertsPage() {
       <div className="grid gap-6">
         {error && <p className="text-sm text-red-500">{error}</p>}
         {notice && <p className="text-sm text-emerald-600">{notice}</p>}
+
+        <AlertTriageInbox
+          alerts={data?.alerts ?? []}
+          triage={data?.triage ?? []}
+          operator={operator}
+          onOperatorSave={(name) => patch({ operator: name }, "Operator saved.")}
+          onAcknowledge={(alertId, acknowledged) =>
+            patch(
+              { triage: { alertId, acknowledged } },
+              acknowledged ? "Alert acknowledged." : "Acknowledgement cleared."
+            )
+          }
+          onAssign={(alertId, name) =>
+            patch({ triage: { alertId, assignedTo: name } }, `Alert assigned to ${name}.`)
+          }
+          onSnooze={(alertId, hours: SnoozeDurationHours) =>
+            patch(
+              { triage: { alertId, snoozeHours: hours } },
+              `Alert snoozed for ${hours} hour${hours === 1 ? "" : "s"}.`
+            )
+          }
+          onUnsnooze={(alertId) =>
+            patch({ triage: { alertId, unsnooze: true } }, "Alert unsnoozed.")
+          }
+        />
 
         <Card>
           <CardHeader>
