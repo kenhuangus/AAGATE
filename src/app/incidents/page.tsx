@@ -17,7 +17,7 @@ const SEVERITY_BADGE: Record<string, string> = {
   Low: "border-emerald-500 text-emerald-500",
 };
 
-const TYPES: IncidentType[] = ["anomaly", "policy-violation", "loop", "starvation", "flooding"];
+const TYPES: IncidentType[] = ["anomaly", "policy-violation", "loop", "starvation", "flooding", "prompt-injection"];
 
 export default async function IncidentsPage({
   searchParams,
