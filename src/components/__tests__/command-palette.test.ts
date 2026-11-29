@@ -81,6 +81,7 @@ describe("CommandPalette lists pages, agents, incidents, and actions", () => {
     expect(html).toContain("Agent Overview");
     expect(html).toContain("Risk Calculator");
     expect(html).toContain("Weekly digest");
+    expect(html).toContain("Dependency Graph");
     expect(html).toContain("Janus");
     expect(html).toContain("Sentinel");
     expect(html).toContain("QSAF loop detected");
