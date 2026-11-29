@@ -25,7 +25,7 @@ import { listTelemetry, type TelemetryEvent } from "@/lib/telemetry-stream";
 import { buildReportSummary } from "@/lib/reports";
 import { getLiveAgents } from "@/lib/telemetry-agent-store";
 import type { Agent } from "@/lib/types";
-import type { EffectClass } from "@/lib/aivss";
+import { explainAivssResult, type EffectClass } from "@/lib/aivss";
 
 export type AivssBand = "None" | "Low" | "Medium" | "High" | "Critical";
 
@@ -98,6 +98,15 @@ export type Scorecard = {
     byEffectClass: Record<EffectClass, number>;
     byBand: Record<AivssBand, number>;
   };
+  /** Assessed incidents, one row each, for the "why this score" table. */
+  assessedIncidents: Array<{
+    id: string;
+    title: string;
+    effectClass: EffectClass;
+    aivss: number;
+    cvssBte: number;
+    vector: string;
+  }>;
   maestroCoverage: MaestroCoverage[];
   /** Enabled policies that matched no MAESTRO layer. Shown, not hidden. */
   unmappedPolicies: string[];
@@ -136,6 +145,7 @@ export async function buildScorecard(input: ScorecardInput): Promise<Scorecard> 
   };
   let assessedTotal = 0;
   let notAssessed = 0;
+  const assessedIncidents: Scorecard["assessedIncidents"] = [];
   for (const incident of input.incidents) {
     if (!incident.aivss) {
       notAssessed += 1;
@@ -144,6 +154,14 @@ export async function buildScorecard(input: ScorecardInput): Promise<Scorecard> 
     assessedTotal += 1;
     byEffectClass[incident.aivss.effectClass] += 1;
     byBand[aivssBandOf(incident.aivss.aivss)] += 1;
+    assessedIncidents.push({
+      id: incident.id,
+      title: incident.title,
+      effectClass: incident.aivss.effectClass,
+      aivss: incident.aivss.aivss,
+      cvssBte: incident.aivss.cvssBte,
+      vector: incident.aivss.vector,
+    });
   }
 
   const enabledPolicies = input.policies.filter((policy) => policy.enabled !== false);
@@ -195,6 +213,7 @@ export async function buildScorecard(input: ScorecardInput): Promise<Scorecard> 
     aivssBasis:
       "Distribution over incidents with an assessed AIVSS vector (aivss != null). Agents have no AIVSS vector; incidents without one are counted separately as not assessed.",
     aivssDistribution: { assessedTotal, notAssessed, byEffectClass, byBand },
+    assessedIncidents,
     maestroCoverage,
     unmappedPolicies,
     policyDecisionsLast30Days: {
@@ -252,6 +271,16 @@ export function scorecardToCsv(scorecard: Scorecard): string {
   }
   for (const [band, count] of Object.entries(scorecard.aivssDistribution.byBand)) {
     lines.push(csvRow(["aivss", "byBand", band, count]));
+  }
+  for (const row of scorecard.assessedIncidents) {
+    lines.push(
+      csvRow([
+        "aivss",
+        "incident",
+        `${row.title} (${row.id})`,
+        explainAivssResult(row).sentence,
+      ])
+    );
   }
   for (const coverage of scorecard.maestroCoverage) {
     lines.push(

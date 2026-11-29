@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { listIncidents, type IncidentSeverity, type IncidentType } from "@/lib/incidents";
+import { explainAivssResult } from "@/lib/aivss";
 import { getTelemetryAgents } from "@/lib/telemetry-agent-store";
 import { PageHeader } from "@/components/page-header";
 import { SavedViews } from "@/components/saved-views";
+import { ScoreExplainer } from "@/components/score-explainer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -146,10 +148,13 @@ export default async function IncidentsPage({
                       </TableCell>
                       <TableCell>
                         {incident.aivss ? (
-                          <span>
-                            {incident.aivss.aivss} ({incident.aivss.effectClass}
-                            {incident.aivss.provisional ? ", provisional" : ""})
-                          </span>
+                          <div className="max-w-md space-y-1">
+                            <span>
+                              {incident.aivss.aivss} ({incident.aivss.effectClass}
+                              {incident.aivss.provisional ? ", provisional" : ""})
+                            </span>
+                            <ScoreExplainer explanation={explainAivssResult(incident.aivss)} />
+                          </div>
                         ) : (
                           <span className="text-muted-foreground">not assessed</span>
                         )}
