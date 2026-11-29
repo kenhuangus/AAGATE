@@ -227,10 +227,12 @@ export type LayerThreatMapping = {
 };
 
 /**
- * Prompt-injection rules -> MAESTRO threats. The paper never names
- * "prompt injection" as a threat, so every entry here is AAGATE's
- * judgment about which named threat the rule's mechanism is an
- * instance of — none of it is quoted from the paper.
+ * Prompt-injection rules -> MAESTRO threats. The paper names
+ * "Prompt Injection/Jailbreaking" as a threat for the Unconstrained
+ * Conversational Autonomy pattern (Section 4), but the layer-specific
+ * threat landscapes in Section 3.2.A name no prompt-injection threat
+ * for any layer — so which layer a rule maps to is AAGATE's judgment
+ * about which named threat the rule's mechanism is an instance of.
  */
 export const PROMPT_INJECTION_RULE_MAP: Record<PromptInjectionRuleId, LayerThreatMapping[]> = {
   "instruction-override": [

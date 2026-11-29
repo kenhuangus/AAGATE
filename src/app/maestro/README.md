@@ -33,9 +33,12 @@ AAGATE's judgment, and each row below states the confidence:
 | role-confusion | 7 → Agent Impersonation | inferred, uncertain | Resembles impersonating a legitimate agent, but the paper's threat is about impersonating agents to users or other agents, not the system role. |
 | suspicious-phrasing | 1 → Adversarial Examples | inferred, uncertain | A weak pattern match only — the shape of an adversarial input, not a confirmed one. |
 
-Note: the paper never names "prompt injection" as a threat. Every
-row above is AAGATE's judgment about which named threat the rule's
-mechanism is an instance of.
+Note: the paper names "Prompt Injection/Jailbreaking" as a threat for
+the Unconstrained Conversational Autonomy pattern (Section 4), but the
+layer-specific threat landscapes in Section 3.2.A list no
+prompt-injection threat for any layer. Every row above is AAGATE's
+judgment about which named threat the rule's mechanism is an instance
+of.
 
 ## Baseline drift kinds → threats
 
