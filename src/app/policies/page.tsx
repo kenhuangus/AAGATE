@@ -6,6 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+/**
+ * force-dynamic: the policy list and audit log are runtime state (policies
+ * can be created, edited, and toggled; evaluations append audit entries).
+ * Without this, Next.js prerenders the page once at build time and serves
+ * the build-time snapshot forever.
+ */
+export const dynamic = "force-dynamic";
+
 export default async function PoliciesPage() {
   const [policies, auditLog] = await Promise.all([
     getPolicies(),

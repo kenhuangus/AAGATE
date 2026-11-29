@@ -18,7 +18,13 @@ import {
 /**
  * Scorecard page (Phase 4.2). One page for the auditor/manager: AIVSS
  * distribution, MAESTRO coverage, policy decisions, containment, agents.
+ *
+ * force-dynamic: the scorecard reads in-memory runtime state (incidents,
+ * policy audit, kill switches). Without this, Next.js prerenders the page
+ * once at build time and serves the build-time snapshot (zero incidents)
+ * forever, even while /api/scorecard returns live data.
  */
+export const dynamic = "force-dynamic";
 export default async function ScorecardPage() {
   const scorecard = await buildScorecardForNow();
   const dist = scorecard.aivssDistribution;
