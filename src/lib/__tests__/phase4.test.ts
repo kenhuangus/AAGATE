@@ -438,14 +438,21 @@ describe("scorecard builder", () => {
       now: new Date("2026-11-28T12:00:00Z"),
     });
     const byLayer = new Map(scorecard.maestroCoverage.map((c) => [c.layer, c]));
-    expect(byLayer.get("Data")?.covered).toBe(true);
-    expect(byLayer.get("Data")?.policies).toEqual(["PII Redaction", "Egress Allowlist"]);
-    expect(byLayer.get("Agent")?.covered).toBe(true);
-    expect(byLayer.get("Agent")?.policies).toEqual(["Tool Allowlist"]);
-    expect(byLayer.get("Infrastructure")?.covered).toBe(true);
-    // Disabled Rate Limit does not cover Orchestration.
-    expect(byLayer.get("Orchestration")?.covered).toBe(false);
-    expect(byLayer.get("Model")?.covered).toBe(false);
+    expect(scorecard.maestroCoverage).toHaveLength(7);
+    expect(byLayer.get("Data Operations")?.covered).toBe(true);
+    expect(byLayer.get("Data Operations")?.policies).toEqual(["PII Redaction", "Egress Allowlist"]);
+    expect(byLayer.get("Agent Frameworks")?.covered).toBe(true);
+    expect(byLayer.get("Agent Frameworks")?.policies).toEqual(["Tool Allowlist"]);
+    expect(byLayer.get("Deployment & Infrastructure")?.covered).toBe(true);
+    expect(byLayer.get("Deployment & Infrastructure")?.policies).toEqual(["Egress Allowlist"]);
+    // PII Redaction also covers Security & Compliance as a second layer.
+    expect(byLayer.get("Security & Compliance")?.covered).toBe(true);
+    expect(byLayer.get("Security & Compliance")?.policies).toEqual(["PII Redaction"]);
+    // Disabled Rate Limit does not cover Deployment & Infrastructure
+    // beyond the Egress Allowlist, and no policy maps to the rest.
+    expect(byLayer.get("Foundation Models")?.covered).toBe(false);
+    expect(byLayer.get("Evaluation & Observability")?.covered).toBe(false);
+    expect(byLayer.get("Agent Ecosystem")?.covered).toBe(false);
     // Unmapped bucket is shown, not hidden.
     expect(scorecard.unmappedPolicies).toEqual(["Something Custom"]);
     expect(scorecard.containment.killSwitchesActive).toBe(1);
@@ -494,10 +501,21 @@ describe("scorecard builder", () => {
   });
 
   it("mapPolicyToLayers matches by name and by NIST control", () => {
-    expect(mapPolicyToLayers({ name: "PII Redaction", control: "NIST AI RMF - MAP-2" })).toEqual(["Data"]);
-    expect(mapPolicyToLayers({ name: "Human Approval for High-Risk Tools", control: "NIST AI RMF - GOVERN-3" })).toEqual(["Agent"]);
-    expect(mapPolicyToLayers({ name: "Rate Limit", control: "NIST AI RMF - MEASURE-2" })).toEqual(["Orchestration"]);
-    expect(mapPolicyToLayers({ name: "Data Access Control", control: "NIST AI RMF - GOVERN-1" })).toEqual(["Data", "Agent"]);
+    expect(mapPolicyToLayers({ name: "PII Redaction", control: "NIST AI RMF - MAP-2" })).toEqual([
+      "Data Operations",
+      "Security & Compliance",
+    ]);
+    expect(mapPolicyToLayers({ name: "Human Approval for High-Risk Tools", control: "NIST AI RMF - GOVERN-3" })).toEqual([
+      "Agent Frameworks",
+      "Security & Compliance",
+    ]);
+    expect(mapPolicyToLayers({ name: "Rate Limit", control: "NIST AI RMF - MEASURE-2" })).toEqual([
+      "Deployment & Infrastructure",
+    ]);
+    expect(mapPolicyToLayers({ name: "Data Access Control", control: "NIST AI RMF - GOVERN-1" })).toEqual([
+      "Data Operations",
+      "Security & Compliance",
+    ]);
     expect(mapPolicyToLayers({ name: "Totally Custom", control: "NIST AI RMF - CUSTOM-9" })).toEqual([]);
   });
 
@@ -527,8 +545,8 @@ describe("scorecard builder", () => {
     expect(csv).toContain("aivss,assessedTotal,,1");
     expect(csv).toContain("aivss,notAssessed,,1");
     expect(csv).toContain("aivss,byEffectClass,A2,1");
-    expect(csv).toContain("maestro,coverage,Data,covered: PII Redaction");
-    expect(csv).toContain("maestro,coverage,Model,not covered");
+    expect(csv).toContain("maestro,coverage,Data Operations,covered: PII Redaction");
+    expect(csv).toContain("maestro,coverage,Foundation Models,not covered");
     expect(csv).toContain("policy,decisionsLast30Days,total,0");
     expect(csv).toContain("containment,killSwitchesActive,,0");
     expect(csv).toContain("agents,byStatus,Online,1");

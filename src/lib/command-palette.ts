@@ -1,7 +1,7 @@
 /**
  * Command palette (Cmd+K) — pure logic, no React.
  *
- * The palette searches one flat item list: the 17 app pages, agents by
+ * The palette searches one flat item list: the 18 app pages, agents by
  * name, incidents by id/title, and actions (quarantine an agent, open the
  * risk calculator, open the digest, open alerts). Matching is a
  * case-insensitive subsequence ("fuzzy") match scored so word-start and
@@ -30,7 +30,7 @@ export type CommandItem = {
   quarantineAgentName?: string;
 };
 
-/** The 17 page routes of the app, with the titles the pages show. */
+/** The 18 page routes of the app, with the titles the pages show. */
 export const COMMAND_PAGES: {
   title: string;
   href: string;
@@ -49,6 +49,7 @@ export const COMMAND_PAGES: {
   // Dynamic routes: no id to navigate to on their own, so they land on
   // the list page where an agent / incident can be picked.
   { title: "Incident detail", href: "/incidents", subtitle: "Pick an incident from the list", keywords: "incident detail view" },
+  { title: "MAESTRO Threat Model", href: "/maestro", keywords: "maestro threat model layers" },
   { title: "Policy Management", href: "/policies", keywords: "policies governance rules" },
   { title: "Prompt Injection", href: "/prompt-injection", keywords: "prompt injection security" },
   { title: "Risk Calculator", href: "/risk-calculator", keywords: "risk calculator score" },
