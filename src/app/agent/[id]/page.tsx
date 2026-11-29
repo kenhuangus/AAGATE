@@ -5,6 +5,7 @@ import { getTelemetryAgentById } from "@/lib/telemetry-agent-store";
 import { getKillSwitch } from "@/lib/killswitch";
 import { listTelemetry } from "@/lib/telemetry-stream";
 import { buildToolTimeline } from "@/lib/tool-timeline";
+import { getMaestroThreatModelForNow } from "@/lib/maestro-server";
 import { QuarantineControls } from "@/components/quarantine-controls";
 import { RecordVisit } from "@/components/recent-tracker";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,8 @@ export default async function AgentDetailPage({
   const agentPolicies = policies.filter((policy) => agent.policies.includes(policy.id));
   const quarantine = await getKillSwitch(id);
   const timeline = buildToolTimeline(await listTelemetry(), id);
+  const maestro = await getMaestroThreatModelForNow(id);
+  const maestroObserved = maestro.layers.filter((layer) => layer.observed);
 
   return (
     <>
@@ -72,6 +75,97 @@ export default async function AgentDetailPage({
             agentName={agent.name}
             quarantine={quarantine ?? null}
           />
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>MAESTRO threat model</CardTitle>
+          <CardDescription>
+            The MAESTRO layers where this agent has shown threats, with the
+            underlying flags and incidents as evidence. Only this
+            agent&apos;s evidence lights up; policy coverage is system-wide.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {maestroObserved.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No MAESTRO threats observed for this agent yet — no
+              prompt-injection flag, drift flag, or incident maps to a layer
+              for this agent. See the{" "}
+              <Link href="/maestro" className="underline">
+                MAESTRO threat-model page
+              </Link>{" "}
+              for the whole system.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Layer</TableHead>
+                  <TableHead>Observed threat</TableHead>
+                  <TableHead>Mapping</TableHead>
+                  <TableHead>Evidence</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {maestroObserved.map((layer) => (
+                  <TableRow key={layer.number}>
+                    <TableCell className="font-medium">
+                      Layer {layer.number}: {layer.name}
+                    </TableCell>
+                    <TableCell>
+                      {layer.observedThreats.length > 0 ? (
+                        layer.observedThreats.map((o) => o.threat.name).join(", ")
+                      ) : (
+                        <span className="text-sm text-muted-foreground">
+                          Indirect signal only —{" "}
+                          {layer.indirectSignals
+                            .map((s) =>
+                              s.source === "aivss"
+                                ? `AIVSS ${s.effectClass} (${s.metricLabel})`
+                                : "policy violation"
+                            )
+                            .join(", ")}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {layer.observedThreats.some((o) => o.uncertain) ? (
+                        <Badge variant="outline" className="border-amber-500 text-amber-500">
+                          Uncertain mapping
+                        </Badge>
+                      ) : layer.observedThreats.some((o) => o.confidence === "inferred") ? (
+                        <Badge variant="outline">Inferred mapping</Badge>
+                      ) : layer.observedThreats.length > 0 ? (
+                        <Badge variant="outline">Direct</Badge>
+                      ) : (
+                        <Badge variant="outline">Indirect signal</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <ul className="space-y-1">
+                        {layer.observedThreats.flatMap((o) => o.evidence).map((item) => (
+                          <li key={`${item.kind}:${item.id}`}>
+                            <Link href={item.href} className="underline">
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                        {layer.indirectSignals.map((signal, index) => (
+                          <li key={`${signal.evidence.id}:${index}`}>
+                            <Link href={signal.evidence.href} className="underline">
+                              {signal.evidence.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 

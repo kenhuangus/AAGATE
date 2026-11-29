@@ -45,6 +45,7 @@ const navItems = [
   { href: "/prompt-injection", icon: Icons.PromptInjection, label: "Prompt Injection" },
   { href: "/baselines", icon: Icons.BaselineProfiler, label: "Baseline Profiler" },
   { href: "/dependency-graph", icon: Icons.DependencyGraph, label: "Dependency Graph" },
+  { href: "/maestro", icon: Icons.Maestro, label: "MAESTRO Threat Model" },
 ];
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {

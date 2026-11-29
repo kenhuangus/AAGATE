@@ -26,11 +26,25 @@ import { buildReportSummary } from "@/lib/reports";
 import { getLiveAgents } from "@/lib/telemetry-agent-store";
 import type { Agent } from "@/lib/types";
 import { explainAivssResult, type EffectClass } from "@/lib/aivss";
+import {
+  MAESTRO_LAYERS,
+  mapPolicyToLayers,
+  type MaestroLayerName,
+} from "@/lib/maestro";
+
+export { MAESTRO_LAYERS, mapPolicyToLayers, POLICY_LAYER_MAP } from "@/lib/maestro";
+export type { PolicyLayerMapping } from "@/lib/maestro";
 
 export type AivssBand = "None" | "Low" | "Medium" | "High" | "Critical";
 
-export const MAESTRO_LAYERS = ["Model", "Agent", "Orchestration", "Data", "Infrastructure"] as const;
-export type MaestroLayer = (typeof MAESTRO_LAYERS)[number];
+/**
+ * MAESTRO layers are the canonical seven from src/lib/maestro.ts —
+ * the framework's own names, not the old five-name shorthand (Model /
+ * Agent / Orchestration / Data / Infrastructure) this file used to
+ * carry. The scorecard's coverage and the /maestro page share the
+ * same policy mapping (mapPolicyToLayers), so the two agree.
+ */
+export type MaestroLayer = MaestroLayerName;
 
 /** CVSS-style band for an AIVSS value. */
 export function aivssBandOf(aivssValue: number): AivssBand {
@@ -39,46 +53,6 @@ export function aivssBandOf(aivssValue: number): AivssBand {
   if (aivssValue < 7.0) return "Medium";
   if (aivssValue < 9.0) return "High";
   return "Critical";
-}
-
-type PolicyLayerMapping = {
-  /** Substring matched against the policy name (case-insensitive). */
-  nameIncludes?: string;
-  /** Exact NIST AI RMF control code, e.g. "NIST AI RMF - MAP-2". */
-  control?: string;
-  layers: MaestroLayer[];
-};
-
-/**
- * Explicit mapping from policy template names / NIST controls to MAESTRO
- * layers (docs/maestro-crosswalk.md). First matching rule wins per policy;
- * a policy whose name and control match nothing is Unmapped.
- */
-export const POLICY_LAYER_MAP: PolicyLayerMapping[] = [
-  { nameIncludes: "PII Redaction", control: "NIST AI RMF - MAP-2", layers: ["Data"] },
-  { nameIncludes: "Tool Allowlist", layers: ["Agent"] },
-  { nameIncludes: "Egress Allowlist", layers: ["Infrastructure", "Data"] },
-  { nameIncludes: "Rate Limit", control: "NIST AI RMF - MEASURE-2", layers: ["Orchestration"] },
-  { nameIncludes: "Human Approval", control: "NIST AI RMF - GOVERN-3", layers: ["Agent"] },
-  { nameIncludes: "Data Access Control", control: "NIST AI RMF - GOVERN-1", layers: ["Data", "Agent"] },
-  { nameIncludes: "Behavioral Constraints", layers: ["Agent"] },
-  { nameIncludes: "Prompt", layers: ["Model"] },
-  { nameIncludes: "Kill Switch", layers: ["Orchestration"] },
-  { nameIncludes: "Egress", layers: ["Infrastructure"] },
-];
-
-/** Layers a policy maps to, or [] when it matches nothing (Unmapped). */
-export function mapPolicyToLayers(policy: { name: string; control: string }): MaestroLayer[] {
-  const name = policy.name.toLowerCase();
-  for (const rule of POLICY_LAYER_MAP) {
-    if (rule.nameIncludes && name.includes(rule.nameIncludes.toLowerCase())) {
-      return rule.layers;
-    }
-    if (rule.control && policy.control === rule.control) {
-      return rule.layers;
-    }
-  }
-  return [];
 }
 
 export type MaestroCoverage = {
@@ -165,13 +139,9 @@ export async function buildScorecard(input: ScorecardInput): Promise<Scorecard> 
   }
 
   const enabledPolicies = input.policies.filter((policy) => policy.enabled !== false);
-  const layerPolicies: Record<MaestroLayer, string[]> = {
-    Model: [],
-    Agent: [],
-    Orchestration: [],
-    Data: [],
-    Infrastructure: [],
-  };
+  const layerPolicies = Object.fromEntries(
+    MAESTRO_LAYERS.map((layer) => [layer.name, [] as string[]])
+  ) as Record<MaestroLayer, string[]>;
   const unmappedPolicies: string[] = [];
   for (const policy of enabledPolicies) {
     const layers = mapPolicyToLayers(policy);
@@ -186,9 +156,9 @@ export async function buildScorecard(input: ScorecardInput): Promise<Scorecard> 
     }
   }
   const maestroCoverage: MaestroCoverage[] = MAESTRO_LAYERS.map((layer) => ({
-    layer,
-    covered: layerPolicies[layer].length > 0,
-    policies: layerPolicies[layer],
+    layer: layer.name,
+    covered: layerPolicies[layer.name].length > 0,
+    policies: layerPolicies[layer.name],
   }));
 
   const recentAudit = input.audit.filter(

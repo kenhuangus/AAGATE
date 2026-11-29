@@ -135,7 +135,8 @@ export default async function ScorecardPage() {
             <CardTitle>MAESTRO coverage</CardTitle>
             <CardDescription>
               Layers with at least one enabled mapped policy. Coverage is over enabled
-              policies mapped by the table in src/lib/scorecard.ts.
+              policies mapped by the table in src/lib/maestro.ts — the same table the
+              MAESTRO threat-model page uses, so the two agree.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -148,9 +149,9 @@ export default async function ScorecardPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {scorecard.maestroCoverage.map((coverage) => (
+                {scorecard.maestroCoverage.map((coverage, index) => (
                   <TableRow key={coverage.layer}>
-                    <TableCell className="font-medium">{coverage.layer}</TableCell>
+                    <TableCell className="font-medium">Layer {index + 1}: {coverage.layer}</TableCell>
                     <TableCell>
                       {coverage.covered ? (
                         <Badge variant="outline" className="border-emerald-500 text-emerald-500">Covered</Badge>
