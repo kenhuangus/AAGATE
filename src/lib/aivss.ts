@@ -224,3 +224,370 @@ export function scoreAivss(input: AivssInput): AivssResult {
     vector: `LC:${input.lc}/CP:${input.cp}/AP:${input.ap}/RH:${input.rh}/ES:${input.es}`,
   };
 }
+
+// --- Plain-language score explanation (UX feature 1) ---------------------
+// explainAivss derives one sentence from the same inputs as scoreAivss:
+// it names the ladder rule that fired first and the single metric change
+// that lowers the Effect Class. It never scores anything new and never
+// computes with numbers: the "what class results" for a candidate change
+// is the same effectClassFor ladder re-evaluated with one metric changed
+// to a less severe value. ES never affects the Effect Class, so it never
+// appears in the sentence. CVSS-BTE and its band set the AIVSS number
+// through Lookup Table AIVSS, not the class, so they do not appear either.
+
+export type AivssMetricKey = "lc" | "cp" | "ap" | "rh";
+
+export type AivssExplanationChange = {
+  /** One step per entry: "improve" has exactly one, "assess" one per unknown metric. */
+  steps: Array<{ metric: AivssMetricKey; from: string; to: string }>;
+  /** Effect Class after the change. */
+  resultClass: EffectClass;
+  /**
+   * "improve" lowers the class by changing a known value;
+   * "assess" resolves unknown (X) evidence to its least severe value.
+   */
+  kind: "improve" | "assess";
+};
+
+export type AivssExplanation = {
+  effectClass: EffectClass;
+  /** Metrics that drove the class, in ladder-rule order. Empty for A0. */
+  drivers: AivssMetricKey[];
+  /** Single metric change that lowers the class, or null when none exists. */
+  change: AivssExplanationChange | null;
+  /** One plain-language sentence: the reason plus the change. */
+  sentence: string;
+};
+
+const METRIC_NAMES: Record<AivssMetricKey, string> = {
+  lc: "language-mediated control",
+  cp: "context persistence",
+  ap: "agentic control propagation",
+  rh: "reward hacking",
+};
+
+const METRIC_CODES: Record<AivssMetricKey, string> = {
+  lc: "LC",
+  cp: "CP",
+  ap: "AP",
+  rh: "RH",
+};
+
+const LC_WORDS: Record<LcValue, string> = {
+  D: "direct",
+  I: "indirect",
+  M: "mediated",
+  N: "none",
+  X: "unknown",
+};
+const CP_WORDS: Record<CpValue, string> = {
+  C: "cross-session",
+  S: "session",
+  N: "none",
+  X: "unknown",
+};
+const AP_WORDS: Record<ApValue, string> = {
+  L: "lateral",
+  C: "contained",
+  N: "none",
+  X: "unknown",
+};
+const RH_WORDS: Record<RhValue, string> = {
+  D: "demonstrated",
+  P: "possible",
+  N: "none",
+  X: "unknown",
+};
+
+function valueWord(metric: AivssMetricKey, value: string): string {
+  switch (metric) {
+    case "lc":
+      return LC_WORDS[value as LcValue];
+    case "cp":
+      return CP_WORDS[value as CpValue];
+    case "ap":
+      return AP_WORDS[value as ApValue];
+    case "rh":
+      return RH_WORDS[value as RhValue];
+  }
+}
+
+// Least severe value per metric (the "none" end of each scale).
+const LEAST_SEVERE: Record<AivssMetricKey, string> = {
+  lc: "N",
+  cp: "N",
+  ap: "N",
+  rh: "N",
+};
+
+// Values most severe first; X is unknown, not a severity step, so it is
+// absent here. A candidate change steps one metric down this order.
+const SEVERITY_ORDER: Record<AivssMetricKey, string[]> = {
+  lc: ["D", "I", "M", "N"],
+  cp: ["C", "S", "N"],
+  ap: ["L", "C", "N"],
+  rh: ["D", "P", "N"],
+};
+
+// Severity rank for "lower": AX is insufficient evidence, not a severity
+// level, so it never counts as lower than A1 or A0.
+const CLASS_RANK: Record<EffectClass, number | null> = {
+  A2: 2,
+  A1: 1,
+  A0: 0,
+  AX: null,
+};
+
+type FiringRule = {
+  drivers: AivssMetricKey[];
+  /** Plain-language phrase for the rule that fired, without a trailing period. */
+  reason: string;
+};
+
+function firingRuleFor(input: AivssInput): FiringRule {
+  const { lc, cp, ap, rh } = input;
+  if (ap === "L")
+    return {
+      drivers: ["ap"],
+      reason: `agentic control propagation is lateral (AP:L)`,
+    };
+  if ((lc === "D" || lc === "I") && cp === "C")
+    return {
+      drivers: ["lc", "cp"],
+      reason: `${valueWord("lc", lc)} language-mediated control (LC:${lc}) with cross-session context persistence (CP:C)`,
+    };
+  if ((lc === "D" || lc === "I") && rh === "D")
+    return {
+      drivers: ["lc", "rh"],
+      reason: `${valueWord("lc", lc)} language-mediated control (LC:${lc}) with demonstrated reward hacking (RH:D)`,
+    };
+  if (lc === "D" || lc === "I")
+    return {
+      drivers: ["lc"],
+      reason: `language-mediated control is ${valueWord("lc", lc)} (LC:${lc})`,
+    };
+  if (cp === "S" || cp === "C")
+    return {
+      drivers: ["cp"],
+      reason: `context persistence is ${valueWord("cp", cp)} (CP:${cp})`,
+    };
+  if (ap === "C")
+    return {
+      drivers: ["ap"],
+      reason: `agentic control propagation is contained (AP:C)`,
+    };
+  if (rh === "D")
+    return {
+      drivers: ["rh"],
+      reason: `reward hacking is demonstrated (RH:D)`,
+    };
+  const unknown = (["lc", "cp", "ap", "rh"] as AivssMetricKey[]).filter(
+    (metric) => input[metric] === "X"
+  );
+  if (unknown.length > 0)
+    return { drivers: unknown, reason: unknownReason(unknown) };
+  return {
+    drivers: [],
+    reason: [
+      `language-mediated control is ${valueWord("lc", lc)} (LC:${lc})`,
+      `context persistence is ${valueWord("cp", cp)} (CP:${cp})`,
+      `agentic control propagation is ${valueWord("ap", ap)} (AP:${ap})`,
+      `reward hacking is ${valueWord("rh", rh)} (RH:${rh})`,
+    ].join(", "),
+  };
+}
+
+/** "reward hacking is unknown (RH:X)" / "LC and CP are unknown (LC:X, CP:X)". */
+function unknownReason(unknown: AivssMetricKey[]): string {
+  const names = unknown.map((metric) => METRIC_NAMES[metric]);
+  const codes = unknown.map((metric) => `${METRIC_CODES[metric]}:X`).join(", ");
+  if (unknown.length === 1) return `${names[0]} is unknown (${codes})`;
+  return `${joinNames(names)} are unknown (${codes})`;
+}
+
+function joinNames(names: string[]): string {
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function withMetric(
+  input: AivssInput,
+  metric: AivssMetricKey,
+  value: string
+): AivssInput {
+  return { ...input, [metric]: value };
+}
+
+function classWith(input: AivssInput, metric: AivssMetricKey, value: string): EffectClass {
+  const next = withMetric(input, metric, value);
+  return effectClassFor(next.lc, next.cp, next.ap, next.rh);
+}
+
+/**
+ * The single metric change that lowers the Effect Class, or null.
+ * Candidates are tried driver metrics first, then the remaining metrics
+ * in LC/CP/AP/RH order; each metric is stepped down its severity order
+ * from the next less severe value to none, so the first change that
+ * lowers the class is the smallest such change. A candidate only counts
+ * when the ladder re-evaluation lands on a strictly lower class (A2→A1,
+ * A2→A0, A1→A0); landing on AX is a loss of evidence, not a lower class.
+ */
+function loweringChange(
+  input: AivssInput,
+  effectClass: EffectClass,
+  drivers: AivssMetricKey[]
+): AivssExplanationChange | null {
+  const currentRank = CLASS_RANK[effectClass];
+  if (currentRank === null) return null;
+  const order: AivssMetricKey[] = [
+    ...drivers,
+    ...(["lc", "cp", "ap", "rh"] as AivssMetricKey[]).filter(
+      (metric) => !drivers.includes(metric)
+    ),
+  ];
+  for (const metric of order) {
+    const current = input[metric];
+    const values = SEVERITY_ORDER[metric];
+    const start = values.indexOf(current);
+    if (start === -1) continue; // X: unknown evidence is not improved by changing it.
+    for (const next of values.slice(start + 1)) {
+      const resultClass = classWith(input, metric, next);
+      const resultRank = CLASS_RANK[resultClass];
+      if (resultRank !== null && resultRank < currentRank) {
+        return {
+          steps: [{ metric, from: current, to: next }],
+          resultClass,
+          kind: "improve",
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Why no single metric change lowers the class, as a sentence clause.
+ * With the firing rule's drivers removed (set to none), the ladder either
+ * still lands on the same class through another rule, or lands on AX
+ * because evidence is unknown. A lower class there cannot happen: any
+ * single driver set to none that lowered the class would already have
+ * been found by loweringChange.
+ */
+function noLoweringClause(
+  input: AivssInput,
+  effectClass: EffectClass,
+  rule: FiringRule
+): string {
+  let removed: AivssInput = input;
+  for (const metric of rule.drivers) {
+    removed = withMetric(removed, metric, LEAST_SEVERE[metric]);
+  }
+  const landed = effectClassFor(removed.lc, removed.cp, removed.ap, removed.rh);
+  if (landed === effectClass) {
+    const other = firingRuleFor(removed);
+    return `, and ${other.reason} also meets the ${effectClass} rule, so no single metric change lowers the class`;
+  }
+  if (landed === "AX") {
+    const unknown = (["lc", "cp", "ap", "rh"] as AivssMetricKey[]).filter(
+      (metric) => removed[metric] === "X"
+    );
+    const names = joinNames(unknown.map((metric) => METRIC_NAMES[metric]));
+    const codes = unknown.map((metric) => `${METRIC_CODES[metric]}:X`).join(", ");
+    return `, and no single metric change lowers the class: removing the ${effectClass} driver leaves ${names} unknown (${codes}), so the class becomes AX`;
+  }
+  return `, and no single metric change lowers the class`;
+}
+
+export function explainAivss(input: AivssInput): AivssExplanation {
+  if (!isValidAivssInput(input)) {
+    throw new Error(
+      "Invalid AIVSS v1.0 input: expected cvssBte (0-10) and LC/CP/AP/RH/ES categories."
+    );
+  }
+  const effectClass = effectClassFor(input.lc, input.cp, input.ap, input.rh);
+  const rule = firingRuleFor(input);
+
+  if (effectClass === "A0") {
+    return {
+      effectClass,
+      drivers: [],
+      change: null,
+      sentence: `Effect Class is A0 because no metric shows an agentic effect (${rule.reason}); A0 is the lowest class, so no change lowers it.`,
+    };
+  }
+
+  if (effectClass === "AX") {
+    const unknown = rule.drivers;
+    const leastSevere = unknown.map(
+      (metric) => `${METRIC_CODES[metric]}:${LEAST_SEVERE[metric]}`
+    );
+    let assessed: AivssInput = input;
+    for (const metric of unknown) {
+      assessed = withMetric(assessed, metric, LEAST_SEVERE[metric]);
+    }
+    const resultClass = effectClassFor(
+      assessed.lc,
+      assessed.cp,
+      assessed.ap,
+      assessed.rh
+    );
+    const names = joinNames(unknown.map((metric) => METRIC_NAMES[metric]));
+    return {
+      effectClass,
+      drivers: unknown,
+      change: {
+        steps: unknown.map((metric) => ({
+          metric,
+          from: "X",
+          to: LEAST_SEVERE[metric],
+        })),
+        resultClass,
+        kind: "assess",
+      },
+      sentence: `Effect Class is AX because ${rule.reason}; assess ${names}, and if ${unknown.length === 1 ? "it is" : "each is"} none, the class becomes ${resultClass}.`,
+    };
+  }
+
+  const change = loweringChange(input, effectClass, rule.drivers);
+  if (change) {
+    const step = change.steps[0];
+    return {
+      effectClass,
+      drivers: rule.drivers,
+      change,
+      sentence: `Effect Class is ${effectClass} because ${rule.reason}; change ${METRIC_CODES[step.metric]} from ${valueWord(step.metric, step.from)} to ${valueWord(step.metric, step.to)} to reach ${change.resultClass}.`,
+    };
+  }
+  return {
+    effectClass,
+    drivers: rule.drivers,
+    change: null,
+    sentence: `Effect Class is ${effectClass} because ${rule.reason}${noLoweringClause(input, effectClass, rule)}.`,
+  };
+}
+
+const VECTOR_RE = /^LC:([DIMNX])\/CP:([CSNX])\/AP:([LCNX])\/RH:([DPNX])\/ES:([WMNX])$/;
+
+/**
+ * Explain a scored AIVSS result. The result stores the five metrics only
+ * as its vector string, so the vector is parsed back into the scorer
+ * inputs; a vector that does not match the scoreAivss format throws.
+ */
+export function explainAivssResult(
+  result: Pick<AivssResult, "cvssBte" | "vector">
+): AivssExplanation {
+  const match = VECTOR_RE.exec(result.vector);
+  if (!match) {
+    throw new Error(
+      `Cannot explain AIVSS result: unparseable vector "${result.vector}".`
+    );
+  }
+  return explainAivss({
+    cvssBte: result.cvssBte,
+    lc: match[1] as LcValue,
+    cp: match[2] as CpValue,
+    ap: match[3] as ApValue,
+    rh: match[4] as RhValue,
+    es: match[5] as EsValue,
+  });
+}

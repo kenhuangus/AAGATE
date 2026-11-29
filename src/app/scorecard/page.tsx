@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { buildScorecardForNow } from "@/lib/scorecard";
+import { explainAivssResult } from "@/lib/aivss";
 import { PageHeader } from "@/components/page-header";
+import { ScoreExplainer } from "@/components/score-explainer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,6 +85,48 @@ export default async function ScorecardPage() {
               {dist.notAssessed === 1 ? "" : "s"} have no AIVSS vector and are counted
               separately — no score was invented for them.
             </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Assessed incidents — why this score</CardTitle>
+            <CardDescription>
+              One row per assessed incident: the Effect Class, the AIVSS score, and
+              the plain-language reason for the class.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {scorecard.assessedIncidents.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No assessed incidents yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Incident</TableHead>
+                    <TableHead>Effect Class</TableHead>
+                    <TableHead className="text-right">AIVSS</TableHead>
+                    <TableHead>Why this score</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {scorecard.assessedIncidents.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <Link href={`/incidents/${row.id}`} className="font-medium underline">
+                          {row.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{row.effectClass}</TableCell>
+                      <TableCell className="text-right">{row.aivss}</TableCell>
+                      <TableCell>
+                        <ScoreExplainer explanation={explainAivssResult(row)} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 

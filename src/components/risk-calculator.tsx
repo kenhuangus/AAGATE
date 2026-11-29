@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { scoreAivss, type AivssInput } from "@/lib/aivss";
+import { explainAivss, scoreAivss, type AivssInput } from "@/lib/aivss";
 import { decideBodTimeline, type BodInputs } from "@/lib/ssvc";
 import { PageHeader } from "@/components/page-header";
+import { ScoreExplainer } from "@/components/score-explainer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,6 +102,16 @@ export function RiskCalculator({ initial }: { initial: CalculatorInitial }) {
     }
   }, [cvssBte, lc, cp, ap, rh, es]);
 
+  // Same inputs as the scorer: one sentence naming the ladder rule that
+  // fired and the single change that would lower the Effect Class.
+  const explanation = useMemo(() => {
+    try {
+      return explainAivss({ cvssBte, lc, cp, ap, rh, es });
+    } catch {
+      return null;
+    }
+  }, [cvssBte, lc, cp, ap, rh, es]);
+
   const bod = useMemo(
     () =>
       result
@@ -171,6 +182,11 @@ export function RiskCalculator({ initial }: { initial: CalculatorInitial }) {
               ) : (
                 <p className="text-sm text-destructive">Enter a valid CVSS-BTE (0–10) to score.</p>
               )}
+              {explanation ? (
+                <div className="mt-3 border-t pt-3">
+                  <ScoreExplainer explanation={explanation} />
+                </div>
+              ) : null}
               {result?.provisional ? (
                 <p className="mt-3 text-sm text-muted-foreground">
                   Provisional: triage at AIVSS {result.aivssMax} until re-scored. A provisional result must not be the sole basis for risk acceptance.

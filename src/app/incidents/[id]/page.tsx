@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getIncident } from "@/lib/incidents";
+import { explainAivssResult } from "@/lib/aivss";
 import { getTelemetryAgentById } from "@/lib/telemetry-agent-store";
 import { getKillSwitch } from "@/lib/killswitch";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/actions/incidents";
 import { PageHeader } from "@/components/page-header";
 import { RecordVisit } from "@/components/recent-tracker";
+import { ScoreExplainer } from "@/components/score-explainer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,14 +102,19 @@ export default async function IncidentDetailPage({
             </CardHeader>
             <CardContent>
               {incident.aivss ? (
-                <dl className="space-y-1 text-sm">
-                  <div className="flex justify-between"><dt>CVSS-BTE</dt><dd>{incident.aivss.cvssBte} ({incident.aivss.cvssBand})</dd></div>
-                  <div className="flex justify-between"><dt>Effect Class</dt><dd>{incident.aivss.effectClass}{incident.aivss.provisional ? " (provisional)" : ""}</dd></div>
-                  <div className="flex justify-between"><dt>Uplift U</dt><dd>{incident.aivss.upliftU ?? "unknown"}</dd></div>
-                  <div className="flex justify-between"><dt>AIVSS</dt><dd>{incident.aivss.aivss}</dd></div>
-                  <div className="flex justify-between"><dt>Range</dt><dd>{incident.aivss.aivssMin} – {incident.aivss.aivssMax} ({incident.aivss.classMin} – {incident.aivss.classMax})</dd></div>
-                  <div className="flex justify-between"><dt>Vector</dt><dd className="font-mono">{incident.aivss.vector}</dd></div>
-                </dl>
+                <>
+                  <dl className="space-y-1 text-sm">
+                    <div className="flex justify-between"><dt>CVSS-BTE</dt><dd>{incident.aivss.cvssBte} ({incident.aivss.cvssBand})</dd></div>
+                    <div className="flex justify-between"><dt>Effect Class</dt><dd>{incident.aivss.effectClass}{incident.aivss.provisional ? " (provisional)" : ""}</dd></div>
+                    <div className="flex justify-between"><dt>Uplift U</dt><dd>{incident.aivss.upliftU ?? "unknown"}</dd></div>
+                    <div className="flex justify-between"><dt>AIVSS</dt><dd>{incident.aivss.aivss}</dd></div>
+                    <div className="flex justify-between"><dt>Range</dt><dd>{incident.aivss.aivssMin} – {incident.aivss.aivssMax} ({incident.aivss.classMin} – {incident.aivss.classMax})</dd></div>
+                    <div className="flex justify-between"><dt>Vector</dt><dd className="font-mono">{incident.aivss.vector}</dd></div>
+                  </dl>
+                  <div className="mt-3 border-t pt-3">
+                    <ScoreExplainer explanation={explainAivssResult(incident.aivss)} />
+                  </div>
+                </>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   Not assessed — no five-metric vector + CVSS-BTE was supplied for this finding.
