@@ -1,10 +1,32 @@
 # OTLP receiver — POST /api/otel/v1/traces
 
-Accepts OTLP/JSON trace exports (the protobuf JSON encoding of
-`ExportTraceServiceRequest`, as sent by an OTLP/HTTP exporter) and converts
-them into the telemetry events the AAGATE scorer understands. No protobuf
-library is used: the body is plain JSON, parsed by hand. There is no
-OTLP/gRPC or OTLP/protobuf endpoint — JSON only.
+Accepts OTLP trace exports (the `ExportTraceServiceRequest` message) in
+both wire formats and converts them into the telemetry events the AAGATE
+scorer understands:
+
+- OTLP/**JSON** (`Content-Type: application/json`) — the protobuf JSON
+  encoding, as sent by an OTLP/HTTP exporter. Parsed by hand, no library.
+- OTLP/**protobuf** (`Content-Type: application/x-protobuf`) — the binary
+  wire encoding, as sent by Google ADK and Strands exporters. Decoded
+  with protobufjs against the vendored opentelemetry-proto v1.5.0 schema
+  (`src/lib/otlp-proto/`, embedded by
+  `scripts/generate-otlp-proto-embed.mjs` into
+  `src/lib/otlp-proto-schema.ts`; see `src/lib/otlp-proto.ts`), then fed
+  through the same mapping as JSON, so identical spans produce identical
+  events in either format. There is no OTLP/gRPC endpoint.
+
+No Collector is needed for OTLP/HTTP exporters in either format — point
+the exporter straight at this route:
+
+```sh
+# ADK / Strands (OTLP/proto over HTTP)
+OTEL_EXPORTER_OTLP_ENDPOINT=http://<aagate-host>/api/otel/v1/traces
+# or, equivalently, OTEL_EXPORTER_OTLP_TRACES_ENDPOINT set to the same URL
+```
+
+A Collector is only still needed for OTLP/**gRPC** exporters, for
+fan-out to more than one backend, or for Collector-side batching,
+sampling, or retry policy — none of which the receiver itself requires.
 
 Example (minimal; `curl -X POST localhost:9002/api/otel/v1/traces -H
 'Content-Type: application/json' -d @export.json`):
@@ -98,10 +120,28 @@ unparseable timestamp falls back to the time the export was received.
 - Any resource, scope, or span attribute not listed above, and any unknown
   top-level or nested field.
 
+## Protobuf decoding
+
+The binary path decodes to exactly the JSON shape above before mapping,
+so the two formats are interchangeable:
+
+- `traceId` / `spanId` (bytes on the wire) become lowercase hex strings.
+- `AnyValue.bytesValue` (bytes on the wire) becomes a base64 string, the
+  protobuf JSON encoding.
+- `startTimeUnixNano` / `endTimeUnixNano` (fixed64) become decimal
+  strings; `status.code` becomes its numeric enum value.
+- Unknown fields in the message are ignored, never rejected. Bytes that
+  do not parse as protobuf at all (truncated varints, bad wire types,
+  trailing garbage) are a 400; bytes that parse but carry only unknown
+  fields decode to an effectively empty export.
+
 ## Failure semantics (notify-only)
 
-- Malformed JSON, a non-object body, or a non-array `resourceSpans` → 400.
-  A missing `resourceSpans` is an empty export → 202 with zero events.
+- Malformed JSON, malformed protobuf bytes, a non-object body, or a
+  non-array `resourceSpans` → 400. An unsupported `Content-Type`
+  (anything other than `application/json` or `application/x-protobuf`)
+  → 400. A missing `resourceSpans` is an empty export → 202 with zero
+  events, as is an empty protobuf body.
 - A span with no usable name, or a non-object entry in `resourceSpans` /
   `scopeSpans` / `spans`, is skipped and counted in `rejectedSpans`; the
   rest of the batch still ingests.
