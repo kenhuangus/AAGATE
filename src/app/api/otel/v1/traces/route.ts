@@ -1,11 +1,19 @@
 /**
  * OTLP receiver: POST /api/otel/v1/traces
  *
- * Accepts OTLP/JSON trace exports (the protobuf JSON encoding of
- * ExportTraceServiceRequest, as sent by an OTLP/HTTP exporter with
- * Content-Type: application/json) and converts them into the telemetry
- * events the AAGATE scorer understands. No protobuf library: the body is
- * plain JSON, parsed by hand.
+ * Accepts OTLP trace exports in both wire formats of ExportTraceServiceRequest
+ * and converts them into the telemetry events the AAGATE scorer understands:
+ *
+ * - OTLP/JSON (Content-Type: application/json) — the protobuf JSON encoding,
+ *   parsed by hand as before.
+ * - OTLP/protobuf (Content-Type: application/x-protobuf) — the binary wire
+ *   encoding, decoded with protobufjs against the vendored
+ *   opentelemetry-proto v1.5.0 schema (src/lib/otlp-proto.ts) into the
+ *   same JSON-shaped object, so both formats flow through the one pure
+ *   mapping in otlp-mapping.ts and produce identical events for identical
+ *   spans. This is the format Google ADK and Strands exporters speak, so
+ *   they can now point straight at this route with no Collector in between.
+ *   There is still no OTLP/gRPC endpoint.
  *
  * Mapping (full table in ./README.md):
  * - resource service.name / service.instance.id -> agent identity:
@@ -25,7 +33,8 @@
  * - 202 { status: "accepted", acceptedSpans, rejectedSpans,
  *   eventsPublished, agentsRegistered } on any structurally usable body,
  *   including an empty export.
- * - 400 on malformed JSON, a non-object body, or a non-array resourceSpans.
+ * - 400 on malformed JSON, malformed protobuf bytes, a non-object body,
+ *   a non-array resourceSpans, or an unsupported Content-Type.
  */
 import { NextResponse } from "next/server";
 
@@ -37,6 +46,7 @@ import {
   parseOtlpExport,
   type AgentIdentity,
 } from "@/lib/otlp-mapping";
+import { decodeOtlpProtoExport } from "@/lib/otlp-proto";
 
 const DEMO_PUBLIC_KEY_PLACEHOLDER =
   "demo-public-key-placeholder: no real key supplied; identity proofing is deferred";
@@ -89,11 +99,41 @@ async function resolveAgentId(identity: AgentIdentity): Promise<{
 }
 
 export async function POST(request: Request) {
+  const contentType = request.headers.get("content-type") ?? "";
+  const isProto = contentType.includes("application/x-protobuf");
+  const isJson = contentType.includes("application/json") || contentType === "";
+  if (!isProto && !isJson) {
+    return NextResponse.json(
+      { error: "Unsupported Content-Type: expected application/json or application/x-protobuf" },
+      { status: 400 }
+    );
+  }
+
   let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  if (isProto) {
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await request.arrayBuffer());
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid OTLP protobuf export: unreadable body" },
+        { status: 400 }
+      );
+    }
+    try {
+      body = decodeOtlpProtoExport(bytes);
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid OTLP protobuf export" },
+        { status: 400 }
+      );
+    }
+  } else {
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
   }
 
   let parsed;
@@ -107,7 +147,7 @@ export async function POST(request: Request) {
   }
   if (!parsed) {
     return NextResponse.json(
-      { error: "Invalid OTLP trace export: expected a JSON object" },
+      { error: "Invalid OTLP trace export: expected an object" },
       { status: 400 }
     );
   }

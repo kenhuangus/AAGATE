@@ -60,28 +60,18 @@ get a separate adapter. They flow through AAGATE's OTLP receiver
   the standard `OTEL_EXPORTER_OTLP_ENDPOINT` /
   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` environment variables
   (verified in `google-adk` 2.15.1, `telemetry/setup.py`).
-- One catch: ADK's built-in exporter speaks OTLP/**proto** over HTTP,
-  while AAGATE's receiver accepts OTLP/**JSON** only (no gRPC, no
-  protobuf). Pointing the ADK exporter straight at AAGATE will not
-  parse. Put an OpenTelemetry Collector in between: ADK exports
-  OTLP/proto to the Collector, and the Collector's `otlphttp` exporter
-  sends JSON to AAGATE:
+- ADK's built-in exporter speaks OTLP/**proto** over HTTP, and AAGATE's
+  receiver now accepts that directly (`Content-Type:
+  application/x-protobuf`, see `src/app/api/otel/v1/traces/README.md`).
+  Point the ADK exporter straight at AAGATE — no Collector in between:
 
-```yaml
-# collector.yaml (sketch)
-receivers:
-  otlp:
-    protocols:
-      http:
-exporters:
-  otlphttp/aagate:
-    endpoint: https://<aagate-host>/api/otel/v1/traces
-service:
-  pipelines:
-    traces:
-      receivers: [otlp]
-      exporters: [otlphttp/aagate]
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=https://<aagate-host>/api/otel/v1/traces
 ```
+
+  A Collector is only still needed for OTLP/gRPC exporters, for fan-out
+  to more than one backend, or for Collector-side batching, sampling, or
+  retry policy.
 
 - The receiver maps span start to `tool.invocation`, span end to
   `tool.decision` (span status ERROR makes the decision failed), and

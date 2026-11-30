@@ -93,28 +93,19 @@ They flow through AAGATE's OTLP receiver (`POST
 instead:
 
 - The AgentCore runtime is auto-instrumented with OpenTelemetry
-  (ADOT): model and tool calls become `gen_ai.*` spans.
-- One catch: OTel exporters speak OTLP/**proto** over HTTP, while
-  AAGATE's receiver accepts OTLP/**JSON** only (no gRPC, no
-  protobuf). Pointing an exporter straight at AAGATE will not parse.
-  Put an OpenTelemetry Collector in between — the same bridge as the
-  GCP adapter documents:
+  (ADOT): model and tool calls become `gen_ai.*` spans. Its exporter
+  speaks OTLP/**proto** over HTTP, and AAGATE's receiver now accepts
+  that directly (`Content-Type: application/x-protobuf`, see
+  `src/app/api/otel/v1/traces/README.md`) — point the exporter straight
+  at AAGATE, no Collector in between:
 
-```yaml
-# collector.yaml (sketch)
-receivers:
-  otlp:
-    protocols:
-      http:
-exporters:
-  otlphttp/aagate:
-    endpoint: https://<aagate-host>/api/otel/v1/traces
-service:
-  pipelines:
-    traces:
-      receivers: [otlp]
-      exporters: [otlphttp/aagate]
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=https://<aagate-host>/api/otel/v1/traces
 ```
+
+  A Collector is only still needed for OTLP/gRPC exporters, for fan-out
+  to more than one backend, or for Collector-side batching, sampling, or
+  retry policy.
 
 - The receiver maps span start to `tool.invocation`, span end to
   `tool.decision` (span status ERROR makes the decision failed), and
@@ -124,11 +115,12 @@ service:
 
 The same OTLP route is the alternative for Strands: Strands ships
 built-in telemetry (`StrandsTelemetry().setup_otlp_exporter()` in
-Python, `setupOtlpExporter()` in TypeScript), but its exporter is
+Python, `setupOtlpExporter()` in TypeScript), and its exporter is
 OTLP/proto over HTTP (verified in `strands-agents` 1.68.0,
-`telemetry/config.py`), so it needs the same Collector bridge. The
-hooks in this adapter are the direct path — no collector, no OTel
-plumbing.
+`telemetry/config.py`), which the receiver now accepts directly — point
+it at `https://<aagate-host>/api/otel/v1/traces` with no Collector in
+between. The hooks in this adapter are the direct path — no collector,
+no OTel plumbing.
 
 ## Behavior
 
