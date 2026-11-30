@@ -44,6 +44,7 @@ const navItems = [
   { href: "/violation-analysis", icon: Icons.ViolationAnalysis, label: "Violation Analysis" },
   { href: "/prompt-injection", icon: Icons.PromptInjection, label: "Prompt Injection" },
   { href: "/baselines", icon: Icons.BaselineProfiler, label: "Baseline Profiler" },
+  { href: "/correlations", icon: Icons.CrossAgentCorrelation, label: "Cross-Agent Correlation" },
   { href: "/dependency-graph", icon: Icons.DependencyGraph, label: "Dependency Graph" },
   { href: "/maestro", icon: Icons.Maestro, label: "MAESTRO Threat Model" },
 ];

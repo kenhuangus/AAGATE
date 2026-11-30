@@ -26,7 +26,8 @@ export type IncidentType =
   | "starvation"
   | "flooding"
   | "prompt-injection"
-  | "baseline-drift";
+  | "baseline-drift"
+  | "cross-agent-correlation";
 
 export type IncidentSeverity = "Low" | "Medium" | "High" | "Critical";
 
