@@ -1,7 +1,7 @@
 /**
  * Command palette (Cmd+K) — pure logic, no React.
  *
- * The palette searches one flat item list: the 18 app pages, agents by
+ * The palette searches one flat item list: the 19 app pages, agents by
  * name, incidents by id/title, and actions (quarantine an agent, open the
  * risk calculator, open the digest, open alerts). Matching is a
  * case-insensitive subsequence ("fuzzy") match scored so word-start and
@@ -30,7 +30,7 @@ export type CommandItem = {
   quarantineAgentName?: string;
 };
 
-/** The 18 page routes of the app, with the titles the pages show. */
+/** The 19 page routes of the app, with the titles the pages show. */
 export const COMMAND_PAGES: {
   title: string;
   href: string;
@@ -41,6 +41,7 @@ export const COMMAND_PAGES: {
   { title: "Register agent", href: "/agents/new", subtitle: "Add your first agent", keywords: "add new agent onboard" },
   { title: "Alert settings", href: "/alerts", keywords: "alerts triage notifications" },
   { title: "Baseline Profiler", href: "/baselines", keywords: "baseline profiler drift behavior" },
+  { title: "Cross-Agent Correlation", href: "/correlations", keywords: "cross agent correlation coordinated attack fingerprint" },
   { title: "Anomaly Detection", href: "/anomaly-detection", keywords: "anomaly uebs baseline" },
   { title: "Weekly digest", href: "/digest", keywords: "digest weekly summary" },
   { title: "Dependency Graph", href: "/dependency-graph", keywords: "dependency graph agents tools handoff blast radius" },

@@ -49,8 +49,8 @@ describe("fuzzyScore", () => {
 });
 
 describe("COMMAND_PAGES", () => {
-  it("covers all 18 page routes", () => {
-    expect(COMMAND_PAGES).toHaveLength(18);
+  it("covers all 19 page routes", () => {
+    expect(COMMAND_PAGES).toHaveLength(19);
     expect(COMMAND_PAGES.map((page) => page.href)).toEqual(
       expect.arrayContaining([
         "/",
@@ -58,6 +58,7 @@ describe("COMMAND_PAGES", () => {
         "/alerts",
         "/anomaly-detection",
         "/baselines",
+        "/correlations",
         "/dependency-graph",
         "/digest",
         "/events",
@@ -78,7 +79,7 @@ describe("COMMAND_PAGES", () => {
 describe("buildCommandItems", () => {
   it("builds pages, agents, incidents, and actions", () => {
     const items = build();
-    expect(items.filter((item) => item.group === "Pages")).toHaveLength(18);
+    expect(items.filter((item) => item.group === "Pages")).toHaveLength(19);
     expect(items.filter((item) => item.group === "Agents")).toHaveLength(2);
     expect(items.filter((item) => item.group === "Incidents")).toHaveLength(2);
     const actions = items.filter((item) => item.group === "Actions");
