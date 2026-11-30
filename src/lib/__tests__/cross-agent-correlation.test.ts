@@ -101,6 +101,21 @@ describe("clustering", () => {
     expect(counts.total).toBe(0);
   });
 
+  it("keeps arrival order when two agents share one timestamp per tool call", async () => {
+    // Same-millisecond events (a batched OTLP export, fast sequential
+    // calls): listTelemetry() returns newest-first, so without the
+    // arrival-order reverse the sequence fingerprints backwards.
+    const at = "2026-11-29T10:00:00.000Z";
+    await seed([
+      ...SEQ.map((tool) => toolEvent("agent-a", tool, at)),
+      ...SEQ.map((tool) => toolEvent("agent-b", tool, at)),
+    ]);
+    const { clusters } = await getCorrelations();
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0].sequence).toEqual(SEQ);
+    expect(clusters[0].fingerprint).toBe(fingerprintFor(SEQ));
+  });
+
   it("does not cluster the same tools in a different order", async () => {
     await seed([
       ...sequenceEvents("agent-a", SEQ, 0),

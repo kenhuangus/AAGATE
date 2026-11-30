@@ -200,7 +200,14 @@ export async function getCorrelations(
 ): Promise<CorrelationScan> {
   const events = await listTelemetry();
 
+  // listTelemetry() returns newest-first; reverse to arrival order
+  // before the stable sort, so events sharing one timestamp keep
+  // their arrival order. Without this, same-millisecond events (a
+  // batched OTLP export, or fast sequential calls) sort into reverse
+  // arrival order and fingerprint the sequence backwards.
   const calls: ToolCall[] = events
+    .slice()
+    .reverse()
     .filter((event) => TOOL_EVENT_TYPES.has(event.eventType))
     .map((event) => ({
       timestamp: event.timestamp,
