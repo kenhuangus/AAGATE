@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aagate-openai"
+version = "0.1.0"
+description = "OpenAI Agents SDK adapter for AAGATE: registers the agent and reports tool calls, decisions, handoffs and hosted-tool calls as AAGATE telemetry, with a synthesized heartbeat while a run is active."
+requires-python = ">=3.10"
+# openai-agents is an optional dependency of this package: the pure span
+# mapping works without it, and the processor imports it lazily.
+dependencies = []
+
+[project.optional-dependencies]
+openai = ["openai-agents>=0.20"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["aagate_openai"]

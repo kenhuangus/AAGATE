@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aagate-gcp"
+version = "0.1.0"
+description = "AAGATE adapter for Google ADK: report ADK agent tool calls, decisions, and run lifecycle as AAGATE telemetry via before_tool/after_tool callbacks."
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+# Live runs and the real-wiring test only. The pure callback-mapping
+# functions and unit tests run without it.
+# PINNED: ADK callback signatures differ across versions; this adapter
+# is written and tested against exactly this release (verified 2026-11-28).
+adk = ["google-adk==2.15.1"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aagate_gcp*"]

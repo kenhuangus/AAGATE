@@ -14,6 +14,16 @@ This project is built on a modern, scalable web stack, designed for performance 
 -   **AI/Backend**: AI capabilities are powered by **Google's Genkit**, which orchestrates interactions with generative models like Gemini. Genkit flows are defined in the `src/ai/flows/` directory and are exposed to the frontend via Next.js Server Actions.
 -   **Data**: The current version uses mock data located in `src/lib/mock-data.ts` to simulate a real-world environment with multiple AI agents and policies.
 
+Additional documentation:
+-   `docs/architecture-overview.md` explains the current dashboard MVP scope vs. the target control plane described in the AAGATE paper.
+-   `docs/event-schemas.md` defines draft event schemas to connect the UI with future control plane services.
+
+Control-plane demo APIs (local):
+-   `POST /api/tool-gateway` for policy-enforced egress requests.
+-   `GET/POST/DELETE /api/ans` for agent registration and identity issuance.
+-   `POST /api/risk/score` and `POST /api/risk/decision` for AIVSS + SSVC evaluation.
+-   `POST /api/janus` for shadow-monitor evaluation and kill switch enforcement.
+
 ## Features
 
 AAGATE provides a suite of tools to monitor and govern your AI agents. The dashboard is organized into several key sections:
@@ -32,6 +42,9 @@ This crucial feature helps prevent security vulnerabilities arising from configu
 
 ### 5. Violation Analysis
 When a policy violation occurs, this tool provides an AI-powered analysis. By inputting the violation details and relevant security logs, the system uses Genkit to classify the violation, provide contextual insights based on frameworks like MAESTRO and AIVSS, and recommend specific remediation actions.
+
+### 6. Dependency Graph
+The graph at `/dependency-graph` (API: `GET /api/dependency-graph`) shows agents, the tools they call, and the agents they invoke — built only from the telemetry stream, with pan/zoom, click-to-focus, filtering, and a blast-radius view that answers "what breaks if I quarantine this agent?" An agent-to-agent edge exists only where the telemetry shows one agent invoking, delegating to, or handing off to another; two agents using the same tool share that tool node and get no edge between them. The page server-renders the full node and edge tables, so it is never blank and still carries the whole graph with JavaScript off. What counts as an edge, and the exact event shapes, are listed in `src/app/dependency-graph/README.md`.
 
 ## Getting Started
 

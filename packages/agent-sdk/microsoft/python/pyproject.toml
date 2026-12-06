@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aagate-microsoft"
+version = "0.1.0"
+description = "AAGATE adapter for Microsoft: Semantic Kernel / Agent Framework filters, Azure AI Agent Service run-steps polling, and Copilot Studio Application Insights polling."
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+# Live runs and the real-wiring tests only. The pure mapping
+# functions and unit tests run without any of these installed.
+# PINNED: filter/middleware signatures and step shapes are verified
+# against exactly these releases (verified 2026-11-28).
+sk = ["semantic-kernel==1.47.0"]
+# NOTE: pin the CORE package, not the `agent-framework` metapackage:
+# the metapackage pulls `agent-framework-core[all]`, whose
+# `mcp>=2.2.0` conflicts with `semantic-kernel==1.47.0`'s `mcp<2.0`
+# (pip refuses to resolve the two together). The core package alone
+# provides everything this adapter uses (`function_middleware`,
+# `Agent`, `BaseChatClient`, `FunctionInvocationLayer`), and
+# `agent-framework-core==1.26.0` + `semantic-kernel==1.47.0` resolve
+# cleanly in one venv (verified 2026-11-28).
+agent-framework = ["agent-framework-core==1.26.0"]
+foundry = ["azure-ai-agents==1.2.0b6", "azure-identity==1.27.0"]
+copilot = ["azure-monitor-query==2.0.0", "azure-identity==1.27.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aagate_microsoft*"]

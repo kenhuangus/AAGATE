@@ -1,0 +1,32 @@
+{
+  "name": "@aagate/microsoft-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AAGATE adapter for Microsoft: Semantic Kernel / Agent Framework filters, Azure AI Agent Service run-steps polling, and Copilot Studio Application Insights polling.",
+  "main": "typescript/src/index.ts",
+  "types": "typescript/src/index.ts",
+  "exports": {
+    ".": "./typescript/src/index.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "example": "node --experimental-strip-types typescript/examples/quickstart.ts",
+    "example:offline": "node --experimental-strip-types typescript/examples/offline-example.ts",
+    "typecheck": "tsc --noEmit -p typescript/tsconfig.json"
+  },
+  "peerDependencies": {
+    "@azure/identity": "^4.14.0"
+  },
+  "peerDependenciesMeta": {
+    "@azure/identity": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@azure/identity": "^4.14.1",
+    "vitest": "^3.2.7"
+  }
+}
