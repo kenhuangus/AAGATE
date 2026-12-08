@@ -58,12 +58,13 @@ async function readDataStore(): Promise<DataStore> {
 }
 
 async function writeDataStore(data: DataStore): Promise<void> {
+  const tempPath = `${dataFilePath}.${randomUUID()}.tmp`;
   try {
     const serialized = JSON.stringify(data, null, 2);
-    const tempPath = `${dataFilePath}.${Date.now()}.tmp`;
     await fs.writeFile(tempPath, serialized, "utf-8");
     await fs.rename(tempPath, dataFilePath);
   } catch (error) {
+    await fs.unlink(tempPath).catch(() => undefined);
     throw new Error(`Failed to write data store: ${String(error)}`);
   }
 }

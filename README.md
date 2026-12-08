@@ -60,7 +60,8 @@ To run this project locally, follow these steps:
     ```
     GEMINI_API_KEY=your_google_ai_api_key_here
     ```
-    Optionally, override the datastore path for persisted agents and policies:
+    Optionally, override the datastore path for persisted agents and policies.
+    Copy `src/lib/data-store.json` to that path before startup. The destination directory must already exist and be writable:
     ```
     DATA_STORE_PATH=/absolute/path/to/data-store.json
     ```
