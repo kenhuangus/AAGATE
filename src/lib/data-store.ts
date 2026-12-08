@@ -1,28 +1,70 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { randomUUID } from "crypto";
+import { z } from "zod";
 import type { Agent, Policy } from "./types";
 
-type DataStore = {
-  agents: Agent[];
-  policies: Policy[];
-};
+const dataFilePath = process.env.DATA_STORE_PATH
+  ? path.resolve(process.env.DATA_STORE_PATH)
+  : path.join(process.cwd(), "src", "lib", "data-store.json");
 
-const dataFilePath = path.join(process.cwd(), "src", "lib", "data-store.json");
+const agentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.enum(["Language Model", "Autonomous Agent", "Data Analysis"]),
+  status: z.enum(["Online", "Offline", "Warning"]),
+  riskScore: z.number(),
+  lastCheckIn: z.string(),
+  model: z.string(),
+  version: z.string(),
+  riskHistory: z.array(z.object({ date: z.string(), riskScore: z.number() })),
+  logs: z.array(
+    z.object({
+      timestamp: z.string(),
+      level: z.enum(["INFO", "WARN", "ERROR"]),
+      message: z.string(),
+    })
+  ),
+  policies: z.array(z.string()),
+});
+
+const policySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  control: z.string(),
+  regoCode: z.string(),
+  enabled: z.boolean().optional(),
+  versions: z
+    .array(z.object({ regoCode: z.string(), savedAt: z.string() }))
+    .optional(),
+});
+
+const dataStoreSchema = z.object({
+  agents: z.array(agentSchema),
+  policies: z.array(policySchema),
+});
+
+type DataStore = z.infer<typeof dataStoreSchema>;
 
 async function readDataStore(): Promise<DataStore> {
   try {
     const rawData = await fs.readFile(dataFilePath, "utf-8");
-    return JSON.parse(rawData) as DataStore;
+    const parsed = JSON.parse(rawData);
+    return dataStoreSchema.parse(parsed);
   } catch (error) {
     throw new Error(`Failed to read data store: ${String(error)}`);
   }
 }
 
 async function writeDataStore(data: DataStore): Promise<void> {
+  const tempPath = `${dataFilePath}.${randomUUID()}.tmp`;
   try {
     const serialized = JSON.stringify(data, null, 2);
-    await fs.writeFile(dataFilePath, serialized, "utf-8");
+    await fs.writeFile(tempPath, serialized, "utf-8");
+    await fs.rename(tempPath, dataFilePath);
   } catch (error) {
+    await fs.unlink(tempPath).catch(() => undefined);
     throw new Error(`Failed to write data store: ${String(error)}`);
   }
 }
@@ -48,7 +90,7 @@ export async function createPolicy(input: Omit<Policy, "id">): Promise<Policy> {
     ...input,
     enabled: input.enabled ?? true,
     versions: input.versions ?? [],
-    id: `p${Date.now()}`,
+    id: `p-${randomUUID()}`,
   };
   data.policies = [...data.policies, newPolicy];
   await writeDataStore(data);

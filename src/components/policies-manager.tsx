@@ -43,6 +43,12 @@ export function PoliciesManager({ policies }: PoliciesManagerProps) {
   const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
   const [dryRunError, setDryRunError] = useState<string | null>(null);
   const [dryRunPending, setDryRunPending] = useState(false);
+  const isFormValid = Boolean(
+    formValues.name.trim() &&
+      formValues.description.trim() &&
+      formValues.control.trim() &&
+      formValues.regoCode.trim()
+  );
 
   const sortedPolicies = useMemo(
     () => [...policies].sort((a, b) => a.name.localeCompare(b.name)),
@@ -341,7 +347,7 @@ export function PoliciesManager({ policies }: PoliciesManagerProps) {
                   Cancel
                 </Button>
               ) : null}
-              <Button onClick={handleSubmit} disabled={isPending}>
+              <Button onClick={handleSubmit} disabled={isPending || !isFormValid}>
                 {isPending ? "Saving..." : activePolicyId ? "Save Changes" : "Create Policy"}
               </Button>
             </div>
